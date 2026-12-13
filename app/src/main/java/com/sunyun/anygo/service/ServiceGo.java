@@ -255,7 +255,7 @@ public class ServiceGo extends Service {
                 .addAction(new NotificationCompat.Action(null, getResources().getString(R.string.note_show), showPendingPI))
                 .addAction(new NotificationCompat.Action(null, getResources().getString(R.string.note_hide), hidePendingPI))
                 .addAction(new NotificationCompat.Action(null, getResources().getString(R.string.note_stop), stopPendingPI))
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_pin)
                 .build();
 
         startForeground(SERVICE_GO_NOTE_ID, notification);
