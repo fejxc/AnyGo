@@ -45,6 +45,13 @@
 
     <!-- 欢迎页 -->
     <string name="welcome_btn_txt">进入应用</string>
+    <string name="welcome_subtitle">开源高德地图位置模拟与轨迹规划工具</string>
+    <string name="welcome_feat_1_title">地图选点与搜索</string>
+    <string name="welcome_feat_1_desc">支持点选、关键词联想及高德 / GPS 坐标输入</string>
+    <string name="welcome_feat_2_title">路线规划与 GPX</string>
+    <string name="welcome_feat_2_desc">多航点连线预览，支持 GPX 轨迹导入与导出</string>
+    <string name="welcome_feat_3_title">悬浮摇杆拟真移动</string>
+    <string name="welcome_feat_3_desc">圆形摇杆或按键控制，步/跑/骑三档平滑切换</string>
     <string name="app_btn_agree">同意并继续</string>
     <string name="app_btn_disagree">不同意</string>
 
@@ -105,6 +112,7 @@
     <string name="nav_menu_route">路线模拟</string>
     <string name="nav_menu_favorites">位置收藏</string>
     <string name="nav_menu_history">历史记录</string>
+    <string name="nav_menu_system">系统与调试</string>
     <string name="nav_menu_settings">设置</string>
     <string name="nav_menu_dev">开发人员选项</string>
     <string name="nav_menu_more">更多</string>
@@ -128,8 +136,21 @@
     <string name="mock_stop_title">停止模拟</string>
     <string name="mock_stop_confirm">确定停止当前的位置模拟吗？</string>
     <string name="precheck_title">启动前检查</string>
+    <string name="precheck_subtitle">开启以下权限和开关后即可正常启动位置模拟</string>
+    <string name="precheck_go_fix">去开启</string>
+    <string name="precheck_passed">已就绪</string>
     <string name="precheck_recheck">重新检测</string>
     <string name="precheck_close">关闭</string>
+    <string name="input_paste_coords">粘贴剪贴板坐标</string>
+    <string name="input_paste_empty">剪贴板中未识别到有效经纬度</string>
+    <string name="input_paste_ok">已识别并填入坐标</string>
+    <string name="history_empty_hint">在地图上选点启动位置模拟后，记录会显示在这里</string>
+    <string name="fav_empty_hint">点击地点信息卡上的“收藏”按钮即可添加常用位置</string>
+    <string name="action_edit">编辑</string>
+    <string name="action_delete">删除</string>
+    <string name="route_points_dist_fmt">已选 %1$d 个点 · 约 %2$s</string>
+    <string name="route_start_tag">起</string>
+    <string name="route_end_tag">终</string>
     <string name="app_error_open_settings">无法打开对应设置页</string>
     <string name="fav_add_title">收藏位置</string>
     <string name="fav_add_hint">收藏名称</string>
@@ -173,6 +194,13 @@
     <string name="map_pic_sate">卫星图</string>
     <string name="map_pic_night">夜间图</string>
     <string name="map_pic_normal">普通图</string>
+
+    <!-- 选点面板操作 -->
+    <string name="poi_coord_sep">·</string>
+    <string name="poi_action_save">保存</string>
+    <string name="poi_action_fav">收藏</string>
+    <string name="poi_action_copy">复制</string>
+    <string name="poi_action_share">分享</string>
 
     <!-- 更新 -->
     <string name="update_title">新版本可用</string>

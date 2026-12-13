@@ -46,6 +46,7 @@ import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SearchView;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.preference.PreferenceManager;
@@ -72,9 +73,12 @@ import com.amap.api.services.geocoder.RegeocodeResult;
 import com.amap.api.services.help.Inputtips;
 import com.amap.api.services.help.InputtipsQuery;
 import com.amap.api.services.help.Tip;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -87,6 +91,8 @@ import java.util.Locale;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.sunyun.anygo.service.ServiceGo;
 import com.sunyun.anygo.database.DataBaseFavorite;
@@ -519,6 +525,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mMapView.onCreate(savedInstanceState);
         mAMap = mMapView.getMap();
         mAMap.setMapType(AMap.MAP_TYPE_NORMAL);
+        // 隐藏高德默认右下角缩放控件，统一使用右侧极简胶囊按钮，避免遮挡右下角 FAB
+        mAMap.getUiSettings().setZoomControlsEnabled(false);
         // 定位蓝点图层：位置由 initMapLocation 中的高德定位回调经 LocationSource 送入
         MyLocationStyle myLocationStyle = new MyLocationStyle();
         myLocationStyle.myLocationType(MyLocationStyle.LOCATION_TYPE_LOCATION_ROTATE);   // 蓝色箭头随手机朝向旋转
@@ -623,6 +631,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
         ImageButton ibFly = mPoiPanel.findViewById(R.id.poi_fly);
         ibFly.setOnClickListener(this::doGoLocation);
+        mPoiPanel.findViewById(R.id.poi_close).setOnClickListener(v -> clearSelection());
+        mPoiPanel.findViewById(R.id.poi_save_wrap).setOnClickListener(v -> ibSave.performClick());
+        mPoiPanel.findViewById(R.id.poi_fav_wrap).setOnClickListener(v -> ibFav.performClick());
+        mPoiPanel.findViewById(R.id.poi_copy_wrap).setOnClickListener(v -> ibCopy.performClick());
+        mPoiPanel.findViewById(R.id.poi_share_wrap).setOnClickListener(v -> ibShare.performClick());
 
         mStatusChip = findViewById(R.id.status_chip);
 
@@ -729,33 +742,57 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
         ImageButton inputPosBtn = this.findViewById(R.id.input_pos);
         inputPosBtn.setOnClickListener(v -> {
-            AlertDialog dialog;
-            AlertDialog.Builder builder = new AlertDialog.Builder(MainActivity.this);
-            builder.setTitle("请输入经度和纬度");
             View view = LayoutInflater.from(MainActivity.this).inflate(R.layout.location_input, null);
-            builder.setView(view);
-            dialog = builder.show();
+            AlertDialog dialog = new MaterialAlertDialogBuilder(MainActivity.this)
+                    .setTitle("请输入经度和纬度")
+                    .setView(view)
+                    .show();
 
             EditText dialog_lng = view.findViewById(R.id.joystick_longitude);
             EditText dialog_lat = view.findViewById(R.id.joystick_latitude);
             RadioButton rbGCJ = view.findViewById(R.id.pos_type_bd);
 
+            View btnPaste = view.findViewById(R.id.btn_paste_coords);
+            btnPaste.setOnClickListener(vPaste -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null
+                        || cm.getPrimaryClip().getItemCount() == 0) {
+                    GoUtils.DisplayToast(MainActivity.this, getString(R.string.input_paste_empty));
+                    return;
+                }
+                CharSequence rawClip = cm.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this);
+                String clip = rawClip == null ? "" : rawClip.toString();
+                Matcher m = Pattern.compile("-?\\d+(?:\\.\\d+)?").matcher(clip);
+                List<String> nums = new ArrayList<>();
+                while (m.find() && nums.size() < 2) {
+                    nums.add(m.group());
+                }
+                if (nums.size() < 2) {
+                    GoUtils.DisplayToast(MainActivity.this, getString(R.string.input_paste_empty));
+                    return;
+                }
+                boolean isLatFirst = clip.toLowerCase(Locale.ROOT).contains("lat/lng");
+                dialog_lng.setText(isLatFirst ? nums.get(1) : nums.get(0));
+                dialog_lat.setText(isLatFirst ? nums.get(0) : nums.get(1));
+                GoUtils.DisplayToast(MainActivity.this, getString(R.string.input_paste_ok));
+            });
+
             Button btnGo = view.findViewById(R.id.input_position_ok);
             btnGo.setOnClickListener(v2 -> {
-                String dialog_lng_str = dialog_lng.getText().toString();
-                String dialog_lat_str = dialog_lat.getText().toString();
+                String dialog_lng_str = dialog_lng.getText().toString().trim();
+                String dialog_lat_str = dialog_lat.getText().toString().trim();
 
                 if (TextUtils.isEmpty(dialog_lng_str) || TextUtils.isEmpty(dialog_lat_str)) {
-                    GoUtils.DisplayToast(MainActivity.this,getResources().getString(R.string.app_error_input));
+                    GoUtils.DisplayToast(MainActivity.this, getResources().getString(R.string.app_error_input));
                 } else {
-                    double dialog_lng_double = Double.parseDouble(dialog_lng_str);
-                    double dialog_lat_double = Double.parseDouble(dialog_lat_str);
+                    try {
+                        double dialog_lng_double = Double.parseDouble(dialog_lng_str);
+                        double dialog_lat_double = Double.parseDouble(dialog_lat_str);
 
-                    if (dialog_lng_double > 180.0 || dialog_lng_double < -180.0) {
-                        GoUtils.DisplayToast(MainActivity.this,  getResources().getString(R.string.app_error_longitude));
-                    } else {
-                        if (dialog_lat_double > 90.0 || dialog_lat_double < -90.0) {
-                            GoUtils.DisplayToast(MainActivity.this,  getResources().getString(R.string.app_error_latitude));
+                        if (dialog_lng_double > 180.0 || dialog_lng_double < -180.0) {
+                            GoUtils.DisplayToast(MainActivity.this, getResources().getString(R.string.app_error_longitude));
+                        } else if (dialog_lat_double > 90.0 || dialog_lat_double < -90.0) {
+                            GoUtils.DisplayToast(MainActivity.this, getResources().getString(R.string.app_error_latitude));
                         } else {
                             if (rbGCJ.isChecked()) {
                                 // 高德 GCJ-02 坐标，直接使用
@@ -775,6 +812,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
                             dialog.dismiss();
                         }
+                    } catch (NumberFormatException e) {
+                        GoUtils.DisplayToast(MainActivity.this, getResources().getString(R.string.app_error_input));
                     }
                 }
             });
@@ -848,7 +887,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 return false;
             }
 
-            new AlertDialog.Builder(this)
+            new MaterialAlertDialogBuilder(this)
                     .setTitle(getResources().getString(R.string.mock_stop_title))
                     .setMessage(getResources().getString(R.string.mock_stop_confirm))
                     .setPositiveButton("确定", (d, w) -> {
@@ -891,17 +930,28 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     /** 收藏对话框：名称可编辑，坐标一律 GCJ-02 */
     private void showFavoriteDialog(String name, String address, double lng, double lat) {
-        EditText input = new EditText(this);
-        input.setHint(getResources().getString(R.string.fav_add_hint));
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20 * density);
+        int padTop = Math.round(8 * density);
+
+        TextInputLayout til = new TextInputLayout(this, null,
+                com.google.android.material.R.style.Widget_MaterialComponents_TextInputLayout_OutlinedBox);
+        til.setHint(getResources().getString(R.string.fav_add_hint));
+        til.setBoxCornerRadii(12 * density, 12 * density, 12 * density, 12 * density);
+        til.setPadding(padH, padTop, padH, 0);
+
+        TextInputEditText input = new TextInputEditText(til.getContext());
         if (name != null && !name.isEmpty()) {
             input.setText(name);
+            input.setSelection(name.length());
         }
+        til.addView(input);
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(getResources().getString(R.string.fav_add_title))
-                .setView(input)
+                .setView(til)
                 .setPositiveButton(getResources().getString(R.string.fav_added), (d, w) -> {
-                    String n = input.getText().toString().trim();
+                    String n = input.getText() == null ? "" : input.getText().toString().trim();
                     if (n.isEmpty()) {
                         n = String.format(Locale.US, "%.5f, %.5f", lng, lat);
                     }
@@ -990,10 +1040,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     private void doGoLocation(View v) {
         // 前置条件自检：未通过则弹出检查清单（未满足项可点击直达对应设置页）
-        List<PreconditionChecker.Item> unmet = PreconditionChecker.checkUnmet(this);
-        if (!unmet.isEmpty()) {
-            showPreconditionDialog(unmet);
-            return;
+        List<PreconditionChecker.Item> allItems = PreconditionChecker.checkAll(this);
+        for (PreconditionChecker.Item item : allItems) {
+            if (!item.satisfied) {
+                showPreconditionDialog(allItems);
+                return;
+            }
         }
 
         if (isMockServStart) {
@@ -1049,35 +1101,50 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         }
     }
 
-    /** 启动前置条件清单：未满足项标红，点击直达对应设置页；支持"重新检测" */
-    private void showPreconditionDialog(List<PreconditionChecker.Item> unmet) {
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (getResources().getDisplayMetrics().density * 20);
-        container.setPadding(pad, pad / 2, pad, 0);
+    /** 启动前置条件清单：已就绪项标绿、未满足项支持点击直达设置页；支持"重新检测" */
+    private void showPreconditionDialog(List<PreconditionChecker.Item> items) {
+        View root = LayoutInflater.from(this).inflate(R.layout.dialog_precheck, null);
+        LinearLayout container = root.findViewById(R.id.precheck_list);
+        LayoutInflater inflater = LayoutInflater.from(this);
 
-        for (PreconditionChecker.Item item : unmet) {
-            TextView row = new TextView(this);
-            row.setText("✗  " + item.name + "（点击前往设置）");
-            row.setTextColor(0xFFD32F2F);
-            row.setTextSize(14);
-            row.setPadding(0, pad / 2, 0, pad / 2);
-            if (item.fixIntent != null) {
-                row.setOnClickListener(v -> {
-                    try {
-                        startActivity(item.fixIntent);
-                    } catch (Exception e) {
-                        GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_open_settings));
-                    }
-                });
+        for (PreconditionChecker.Item item : items) {
+            View row = inflater.inflate(R.layout.dialog_precheck_item, container, false);
+            ImageView icon = row.findViewById(R.id.precheck_icon);
+            TextView nameView = row.findViewById(R.id.precheck_name);
+            TextView actionView = row.findViewById(R.id.precheck_action);
+
+            nameView.setText(item.name);
+            if (item.satisfied) {
+                row.setBackgroundResource(R.drawable.bg_status_chip);
+                icon.setImageResource(R.drawable.ic_check_circle);
+                icon.setColorFilter(ContextCompat.getColor(this, R.color.status_active));
+                actionView.setText(R.string.precheck_passed);
+                actionView.setTextColor(ContextCompat.getColor(this, R.color.status_active));
+                actionView.setBackground(null);
+            } else {
+                row.setBackgroundResource(R.drawable.border_gray);
+                icon.setImageResource(R.drawable.ic_error_outline);
+                icon.setColorFilter(0xFFDC2626);
+                actionView.setText(R.string.precheck_go_fix);
+                actionView.setTextColor(ContextCompat.getColor(this, R.color.colorPrimary));
+                actionView.setBackgroundResource(R.drawable.bg_poi_action_chip);
+                if (item.fixIntent != null) {
+                    row.setOnClickListener(v -> {
+                        try {
+                            startActivity(item.fixIntent);
+                        } catch (Exception e) {
+                            GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_open_settings));
+                        }
+                    });
+                }
             }
             container.addView(row);
         }
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(getResources().getString(R.string.precheck_title))
-                .setView(container)
-                .setNeutralButton(R.string.precheck_recheck, (d, w) ->
+                .setView(root)
+                .setPositiveButton(R.string.precheck_recheck, (d, w) ->
                         doGoLocation(findViewById(R.id.faBtnStart)))
                 .setNegativeButton(R.string.precheck_close, null)
                 .show();
@@ -1276,9 +1343,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             }
         });
         mSearchHistoryList.setOnItemLongClickListener((parent, view, position, id) -> {
-            new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("警告")//这里是表头的内容
-                    .setMessage("确定要删除该项搜索记录吗?")//这里是中间显示的具体信息
+            new MaterialAlertDialogBuilder(MainActivity.this)
+                    .setTitle("警告")
+                    .setMessage("确定要删除该项搜索记录吗?")
                     .setPositiveButton("确定",(dialog, which) -> {
                         String searchKey = ((TextView) view.findViewById(R.id.search_key)).getText().toString();
 
@@ -1463,6 +1530,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                                 Window window = alertDialog.getWindow();
                                 if (window != null) {
                                     window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);      // 防止出现闪屏
+                                    window.setBackgroundDrawableResource(android.R.color.transparent);
                                     window.setContentView(R.layout.update);
                                     window.setGravity(Gravity.CENTER);
                                     window.setWindowAnimations(R.style.DialogAnimFadeInFadeOut);

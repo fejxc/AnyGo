@@ -1,34 +1,47 @@
 <resources>
 
-    <!-- 系统主题默认主题. -->
-    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+    <!-- 系统主题：极简蓝白风（Material Components Light） -->
+    <style name="AppTheme" parent="Theme.MaterialComponents.Light.DarkActionBar">
         <item name="colorPrimary">@color/colorPrimary</item>
-        <item name="colorPrimaryDark">@color/colorPrimary</item>
+        <item name="colorPrimaryVariant">@color/colorPrimaryDark</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorSecondary">@color/colorAccent</item>
+        <item name="colorSecondaryVariant">@color/colorPrimaryDark</item>
+        <item name="colorOnSecondary">@android:color/white</item>
         <item name="colorAccent">@color/colorAccent</item>
-        <item name="buttonStyle">@style/AppTheme.Button</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/surface_subtle</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="materialButtonStyle">@style/AppTheme.Button</item>
+        <item name="android:statusBarColor">@color/colorPrimaryDark</item>
     </style>
 
-    <!-- 无ActionBar -->
+    <!-- 主界面无 ActionBar：浅色状态栏配深色图标 -->
     <style name="AppTheme.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
+        <item name="android:statusBarColor">@color/surface_subtle</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <style name="AppTheme.Welcome" parent="AppTheme.NoActionBar">
-        <item name="android:windowBackground">@drawable/welcome</item>
+        <item name="android:windowBackground">@color/surface_subtle</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
+    <!-- 主页白色悬浮搜索栏用浅色 Toolbar 叠加主题 -->
+    <style name="AppTheme.LightToolbar" parent="ThemeOverlay.MaterialComponents.Light">
+        <item name="colorControlNormal">@color/icon_normal</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorHint">@color/text_muted</item>
+    </style>
 
-    <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.AppCompat.Light" />
+    <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.MaterialComponents.Light" />
 
-    <!-- 参考 https://blog.csdn.net/qq_37299249/article/details/78536772 -->
-    <style name="RippleWhite"  parent="Theme.AppCompat.Light.DarkActionBar">
-        <!-- 点击后波纹的颜色 -->
-        <item name="android:colorControlHighlight">#C8C9CA</item>
-        <!-- 效果半径-->
-        <item name="android:radius">14dp</item>
+    <style name="RippleWhite" parent="Theme.MaterialComponents.Light">
+        <item name="android:colorControlHighlight">#221A73E8</item>
+        <item name="android:radius">16dp</item>
     </style>
 
     <!-- dialog动画 -->
@@ -37,10 +50,18 @@
         <item name="android:windowExitAnimation">@anim/anim_fade_out</item>
     </style>
 
-    <!-- https://stackoverflow.com/questions/26346727/android-material-design-button-styles-->
-    <!-- Button -->
-    <style name="AppTheme.Button" parent="Widget.AppCompat.Button.Colored">
-        <item name="colorButtonNormal">@color/colorAccent</item>
+    <!-- 现代圆角主按钮 -->
+    <style name="AppTheme.Button" parent="Widget.MaterialComponents.Button">
+        <item name="backgroundTint">@color/colorPrimary</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="cornerRadius">12dp</item>
+    </style>
+
+    <!-- 浅灰描边次按钮 -->
+    <style name="AppTheme.OutlinedButton" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="strokeColor">@color/card_border</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="cornerRadius">12dp</item>
     </style>
 
 </resources>

@@ -176,6 +176,7 @@ public class WelcomeActivity extends AppCompatActivity {
         alertDialog.setCancelable(false);
         Window window = alertDialog.getWindow();
         if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
             window.setContentView(R.layout.user_agreement);
             window.setGravity(Gravity.CENTER);
             window.setWindowAnimations(R.style.DialogAnimFadeInFadeOut);
@@ -212,6 +213,7 @@ public class WelcomeActivity extends AppCompatActivity {
         alertDialog.setCancelable(false);
         Window window = alertDialog.getWindow();
         if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
             window.setContentView(R.layout.user_privacy);
             window.setGravity(Gravity.CENTER);
             window.setWindowAnimations(R.style.DialogAnimFadeInFadeOut);

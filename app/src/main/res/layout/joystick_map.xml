@@ -1,88 +1,127 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="300dp"
-    android:layout_height="500dp"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
     android:background="@drawable/border_window"
-    android:orientation="vertical">
+    android:clipChildren="true"
+    android:elevation="8dp"
+    android:padding="1dp">
 
-    <TextView
-        android:id="@+id/joystick_map_tips"
-        android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:gravity="center_horizontal|center_vertical"
-        android:textSize="18sp"
-        android:text="@string/joystick_map_tips"/>
+    <LinearLayout
+        android:layout_width="304dp"
+        android:layout_height="492dp"
+        android:orientation="vertical"
+        tools:ignore="UselessParent">
 
-    <SearchView
-        android:id="@+id/joystick_map_searchView"
-        android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:layout_marginTop="0dp"
-        android:layout_marginEnd="40dp"
-        android:iconifiedByDefault="true"
-        app:showAsAction="collapseActionView|ifRoom"
-        android:queryHint="@string/app_search_tips" />
-
-    <ImageButton
-        android:id="@+id/map_close"
-        android:layout_width="@dimen/joystick_btn_width"
-        android:layout_height="@dimen/joystick_btn_height"
-        android:layout_gravity="top|end"
-        android:layout_marginEnd="3dp"
-        android:layout_marginTop="5dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@null"
-        android:src="@drawable/ic_close"
-        android:theme="@style/RippleWhite" />
-
-    <FrameLayout
-        android:layout_marginTop="40dp"
-        android:layout_width="match_parent"
-        android:layout_height="450dp">
-
-        <com.amap.api.maps.TextureMapView
-            android:id="@+id/map_joystick"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
-        </com.amap.api.maps.TextureMapView>
+            android:layout_height="46dp"
+            android:background="@color/surface_subtle">
 
-        <ImageButton
-            android:id="@+id/btnBack"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginTop="240dp"
-            android:layout_marginStart="280dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@null"
-            android:theme="@style/RippleWhite"
-            android:src="@drawable/ic_home_position"/>
-
-        <ImageButton
-            android:id="@+id/btnGo"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="center_horizontal|center_vertical|bottom"
-            android:layout_marginBottom="40dp"
-            android:background="@drawable/circle_shape_bg"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_position"
-            android:theme="@style/RippleWhite" />
-
-        <LinearLayout
-            android:id="@+id/map_search_linear"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#ddffffff"
-            android:visibility="gone">
-            <ListView
-                android:id="@+id/map_search_list_view"
+            <TextView
+                android:id="@+id/joystick_map_tips"
                 android:layout_width="match_parent"
-                android:layout_margin="10dp"
-                android:layout_height="wrap_content">
-            </ListView>
-        </LinearLayout>
+                android:layout_height="match_parent"
+                android:layout_marginStart="42dp"
+                android:layout_marginEnd="42dp"
+                android:gravity="center"
+                android:text="@string/joystick_map_tips"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
 
-    </FrameLayout>
+            <SearchView
+                android:id="@+id/joystick_map_searchView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="42dp"
+                android:iconifiedByDefault="true"
+                android:queryHint="@string/app_search_tips"
+                app:showAsAction="collapseActionView|ifRoom" />
+
+            <ImageButton
+                android:id="@+id/map_close"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_gravity="center_vertical|end"
+                android:layout_marginEnd="6dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@null"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close"
+                android:theme="@style/RippleWhite"
+                app:tint="@color/icon_normal" />
+        </FrameLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider_line" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <com.amap.api.maps.TextureMapView
+                android:id="@+id/map_joystick"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_gravity="end|bottom"
+                android:layout_marginEnd="14dp"
+                android:layout_marginBottom="18dp"
+                android:background="@drawable/circle_shape_bg"
+                android:contentDescription="@string/cur_position"
+                android:elevation="3dp"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_home_position"
+                android:theme="@style/RippleWhite" />
+
+            <ImageButton
+                android:id="@+id/btnGo"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center_horizontal|bottom"
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/circle_shape_bg"
+                android:contentDescription="@null"
+                android:elevation="4dp"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_position"
+                android:theme="@style/RippleWhite" />
+
+            <LinearLayout
+                android:id="@+id/map_search_linear"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="8dp"
+                android:background="@drawable/bg_floating_card"
+                android:elevation="6dp"
+                android:orientation="vertical"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:visibility="gone">
+
+                <ListView
+                    android:id="@+id/map_search_list_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:divider="@color/divider_line"
+                    android:dividerHeight="1dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp" />
+            </LinearLayout>
+
+        </FrameLayout>
+    </LinearLayout>
 </FrameLayout>

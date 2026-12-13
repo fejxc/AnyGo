@@ -1,9 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#ff008577</color>
-    <color name="colorAccent">#ff00897B</color>
-    <color name="black">#000000</color>
-    <color name="gray">#808080</color>
-    <color name="grey">#808080</color>
-    <color name="lightgrey">#d3d3d3</color>
+    <!-- 极简地图蓝白风主色板 -->
+    <color name="colorPrimary">#1A73E8</color>
+    <color name="colorPrimaryDark">#1557B0</color>
+    <color name="colorAccent">#1A73E8</color>
+    <color name="colorPrimarySoft">#E8F0FE</color>
+
+    <!-- 表面与分割线 -->
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_translucent">#F4FFFFFF</color>
+    <color name="surface_subtle">#F4F7FB</color>
+    <color name="card_border">#DCE4EE</color>
+    <color name="divider_line">#E6ECF2</color>
+
+    <!-- 文字与图标层级 -->
+    <color name="text_primary">#1E293B</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="text_muted">#94A3B8</color>
+    <color name="icon_normal">#334155</color>
+
+    <!-- 状态与摇杆专属色 -->
+    <color name="status_active">#15803D</color>
+    <color name="status_active_bg">#F2F0FDF4</color>
+    <color name="status_active_border">#86EFAC</color>
+    <color name="joystick_dock_bg">#EDFFFFFF</color>
+    <color name="joystick_ring_fill">#E0F1F5F9</color>
+    <color name="joystick_ring_stroke">#CBD5E1</color>
 </resources>

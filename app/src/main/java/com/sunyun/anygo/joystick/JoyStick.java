@@ -307,9 +307,9 @@ public class JoyStick extends View {
             if (!isWalk) {
                 btnWalk.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
                 isWalk = true;
-                btnRun.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
+                btnRun.setColorFilter(getResources().getColor(R.color.icon_normal, mContext.getTheme()));
                 isRun = false;
-                btnBike.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
+                btnBike.setColorFilter(getResources().getColor(R.color.icon_normal, mContext.getTheme()));
                 isBike = false;
                 try {
                     mSpeed = Double.parseDouble(sharedPreferences.getString("setting_walk", getResources().getString(R.string.setting_walk_default)));
@@ -324,13 +324,14 @@ public class JoyStick extends View {
         /* 跑步按键的点击处理 */
         isRun = false;
         btnRun = mJoystickLayout.findViewById(R.id.joystick_run);
+        btnRun.setColorFilter(getResources().getColor(R.color.icon_normal, mContext.getTheme()));
         btnRun.setOnClickListener(v -> {
             if (!isRun) {
                 btnRun.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
                 isRun = true;
-                btnWalk.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
+                btnWalk.setColorFilter(getResources().getColor(R.color.icon_normal, mContext.getTheme()));
                 isWalk = false;
-                btnBike.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
+                btnBike.setColorFilter(getResources().getColor(R.color.icon_normal, mContext.getTheme()));
                 isBike = false;
                 try {
                     mSpeed = Double.parseDouble(sharedPreferences.getString("setting_run", getResources().getString(R.string.setting_run_default)));
@@ -342,13 +343,14 @@ public class JoyStick extends View {
         /* 自行车按键的点击处理 */
         isBike = false;
         btnBike = mJoystickLayout.findViewById(R.id.joystick_bike);
+        btnBike.setColorFilter(getResources().getColor(R.color.icon_normal, mContext.getTheme()));
         btnBike.setOnClickListener(v -> {
             if (!isBike) {
                 btnBike.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
                 isBike = true;
-                btnWalk.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
+                btnWalk.setColorFilter(getResources().getColor(R.color.icon_normal, mContext.getTheme()));
                 isWalk = false;
-                btnRun.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
+                btnRun.setColorFilter(getResources().getColor(R.color.icon_normal, mContext.getTheme()));
                 isRun = false;
                 try {
                     mSpeed = Double.parseDouble(sharedPreferences.getString("setting_bike", getResources().getString(R.string.setting_bike_default)));
@@ -549,6 +551,7 @@ public class JoyStick extends View {
         mMapView.onCreate(null);    // 悬浮窗无 Activity 生命周期，手动补 onCreate
         mAMap = mMapView.getMap();
         mAMap.setMapType(AMap.MAP_TYPE_NORMAL);
+        mAMap.getUiSettings().setZoomControlsEnabled(false);
 
         mAMap.setOnMapClickListener(this::markJoystickMap);
 

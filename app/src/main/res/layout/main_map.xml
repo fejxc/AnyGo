@@ -4,150 +4,258 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    app:layout_behavior="@string/appbar_scrolling_view_behavior"
     tools:context=".MainActivity"
     tools:showIn="@layout/main_content">
 
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
+    <com.amap.api.maps.MapView
+        android:id="@+id/mapView"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clickable="true"
+        android:focusable="true"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
-        <com.amap.api.maps.MapView
-            android:id="@+id/mapView"
-            android:layout_width="fill_parent"
-            android:layout_height="fill_parent"
-            android:clickable="true"
-            android:focusable="true" />
+    <TextView
+        android:id="@+id/status_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="74dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_status_chip"
+        android:elevation="3dp"
+        android:ellipsize="end"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="6dp"
+        android:singleLine="true"
+        android:textColor="@color/status_active"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:layout_constrainedWidth="true"
+        app:layout_constraintEnd_toStartOf="@id/map_type_card"
+        app:layout_constraintHorizontal_bias="0.0"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:text="● 模拟中 · 116.39747, 39.90873"
+        tools:visibility="visible" />
 
-        <!-- 选中位置的信息面板（原百度 InfoWindow，因高德 InfoWindow 不支持子控件点击，改为底部面板） -->
-        <include
-            android:id="@+id/poi_panel"
-            layout="@layout/location_poi_info"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_alignParentBottom="true"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:layout_marginBottom="40dp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/status_chip"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentStart="true"
-            android:layout_alignParentTop="true"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_status_chip"
-            android:paddingStart="10dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="4dp"
-            android:textColor="#2E7D32"
-            android:textSize="12sp"
-            android:visibility="gone"
-            tools:text="模拟中 · 116.39747, 39.90873" />
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/map_type_card"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="74dp"
+        android:layout_marginEnd="12dp"
+        app:cardBackgroundColor="@color/surface_translucent"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:strokeColor="@color/card_border"
+        app:strokeWidth="1dp">
 
         <RadioGroup
             android:id="@+id/RadioGroupMapType"
-            android:layout_width="90dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_alignParentTop="true"
-            android:layout_marginEnd="5dp"
-            android:layout_marginTop="4dip"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:padding="4dp">
 
             <RadioButton
                 android:id="@+id/mapNormal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_width="56dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_map_type_item"
+                android:button="@null"
                 android:checked="true"
-                android:minHeight="48dp"
+                android:gravity="center"
                 android:text="@string/map_pic_normal"
-                android:textColor="#00796B" />
+                android:textColor="@color/selector_map_type_text"
+                android:textSize="11sp" />
 
             <RadioButton
                 android:id="@+id/mapSatellite"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="48dp"
+                android:layout_width="56dp"
+                android:layout_height="32dp"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_map_type_item"
+                android:button="@null"
+                android:gravity="center"
                 android:text="@string/map_pic_sate"
-                android:textColor="#00796B" />
+                android:textColor="@color/selector_map_type_text"
+                android:textSize="11sp" />
 
             <RadioButton
                 android:id="@+id/mapNight"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="48dp"
+                android:layout_width="56dp"
+                android:layout_height="32dp"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_map_type_item"
+                android:button="@null"
+                android:gravity="center"
                 android:text="@string/map_pic_night"
-                android:textColor="#00796B" />
+                android:textColor="@color/selector_map_type_text"
+                android:textSize="11sp" />
         </RadioGroup>
+    </com.google.android.material.card.MaterialCardView>
 
-        <ImageButton
-            android:id="@+id/cur_position"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_alignParentEnd="true"
-            android:layout_marginTop="350dp"
-            android:layout_marginEnd="10dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/cur_position"
-            android:theme="@style/RippleWhite"
-            app:srcCompat="@drawable/ic_home_position"
-            app:tint="@color/colorAccent" />
-
-        <ImageButton
-            android:id="@+id/zoom_in"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_alignParentEnd="true"
-            android:layout_marginTop="383dp"
-            android:layout_marginEnd="10dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/zoom_in"
-            android:theme="@style/RippleWhite"
-            app:srcCompat="@drawable/ic_zoom_in"
-            app:tint="@color/colorAccent" />
-
-        <ImageButton
-            android:id="@+id/zoom_out"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_alignParentEnd="true"
-            android:layout_marginTop="416dp"
-            android:layout_marginEnd="10dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/zoom_out"
-            android:theme="@style/RippleWhite"
-            app:srcCompat="@drawable/ic_zoom_out"
-            app:tint="@color/colorAccent" />
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/input_pos_card"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
+        app:cardBackgroundColor="@color/surface_translucent"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/map_type_card"
+        app:strokeColor="@color/card_border"
+        app:strokeWidth="1dp">
 
         <ImageButton
             android:id="@+id/input_pos"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_alignParentEnd="true"
-            android:layout_marginTop="240dp"
-            android:layout_marginEnd="10dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/input_button"
+            android:padding="11dp"
+            android:scaleType="fitCenter"
             android:theme="@style/RippleWhite"
             app:srcCompat="@drawable/ic_input"
-            app:tint="@color/colorAccent" />
+            app:tint="@color/icon_normal" />
+    </com.google.android.material.card.MaterialCardView>
 
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cur_position_card"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
+        app:cardBackgroundColor="@color/surface_translucent"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/input_pos_card"
+        app:strokeColor="@color/card_border"
+        app:strokeWidth="1dp">
 
-        <TextView
-            android:layout_width="match_parent"
+        <ImageButton
+            android:id="@+id/cur_position"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cur_position"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:theme="@style/RippleWhite"
+            app:srcCompat="@drawable/ic_home_position"
+            app:tint="@color/colorPrimary" />
+    </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/zoom_card"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
+        app:cardBackgroundColor="@color/surface_translucent"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/cur_position_card"
+        app:strokeColor="@color/card_border"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentBottom="true"
-            android:gravity="center_horizontal|center_vertical"
-            android:textSize="10sp"
-            android:text="@string/app_statement"
-            tools:ignore="SmallSp" />
-    </RelativeLayout>
+            android:orientation="vertical">
+
+            <ImageButton
+                android:id="@+id/zoom_in"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/zoom_in"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:theme="@style/RippleWhite"
+                app:srcCompat="@drawable/ic_zoom_in"
+                app:tint="@color/icon_normal" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:background="@color/divider_line" />
+
+            <ImageButton
+                android:id="@+id/zoom_out"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/zoom_out"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:theme="@style/RippleWhite"
+                app:srcCompat="@drawable/ic_zoom_out"
+                app:tint="@color/icon_normal" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/faBtnStart"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="14dp"
+        android:contentDescription="@null"
+        app:backgroundTint="@color/colorPrimary"
+        app:elevation="6dp"
+        app:layout_constraintBottom_toTopOf="@id/poi_panel"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_goneMarginBottom="26dp"
+        app:pressedTranslationZ="10dp"
+        app:srcCompat="@drawable/ic_position"
+        app:tint="@android:color/white" />
+
+    <!-- 选中位置的信息面板 -->
+    <include
+        android:id="@+id/poi_panel"
+        layout="@layout/location_poi_info"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="8dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/app_statement_tv"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <TextView
+        android:id="@+id/app_statement_tv"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:background="#B3FFFFFF"
+        android:paddingStart="8dp"
+        android:paddingTop="1dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="1dp"
+        android:text="@string/app_statement"
+        android:textColor="@color/text_muted"
+        android:textSize="10sp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        tools:ignore="SmallSp" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>

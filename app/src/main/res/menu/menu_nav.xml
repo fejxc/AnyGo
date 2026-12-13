@@ -26,7 +26,7 @@
     </group>
     
     <group>
-        <item android:title="@string/nav_menu_settings">
+        <item android:title="@string/nav_menu_system">
             <menu>
                 <item
                     android:id="@+id/nav_settings"

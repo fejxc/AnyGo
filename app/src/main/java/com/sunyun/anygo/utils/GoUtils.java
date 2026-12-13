@@ -17,7 +17,7 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import com.elvishew.xlog.XLog;
 
@@ -177,7 +177,7 @@ public class GoUtils {
 
     //提醒开启位置模拟的弹框
     public static  void showDisableWifiDialog(Context context) {
-        new AlertDialog.Builder(context)
+        new MaterialAlertDialogBuilder(context)
                 .setTitle("警告")
                 .setMessage("开启 WIFI 后（即使没有连接热点）将导致定位闪回真实位置。建议关闭 WIFI，使用移动流量进行游戏！")
                 .setPositiveButton("去关闭",(dialog, which) -> {

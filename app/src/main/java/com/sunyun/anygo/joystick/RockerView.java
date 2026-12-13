@@ -4,8 +4,10 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
-import android.graphics.Matrix;
+import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -21,7 +23,11 @@ import com.sunyun.anygo.R;
 
 public class RockerView extends View {
     private Paint outerCirclePaint;
+    private Paint outerStrokePaint;
+    private Paint tickPaint;
+    private Paint innerShadowPaint;
     private Paint innerCirclePaint;
+    private Paint innerStrokePaint;
     private Paint innerIconPaint;
     /** 内圆中心x坐标 */
     private float innerCenterX;
@@ -29,12 +35,15 @@ public class RockerView extends View {
     private float innerCenterY;
     /** view中心点x坐标 */
     private float viewCenterX;
-    /** view中心点y左边 */
+    /** view中心点y坐标 */
     private float viewCenterY;
     /** 外圆半径 */
     private int outerCircleRadius;
     /** 内圆半径 */
     private int innerCircleRadius;
+    private float density;
+    private int activeColor;
+    private int inactiveColor;
 
     private Bitmap mRockerBitmap = null;
     private boolean isAuto = false;
@@ -59,24 +68,67 @@ public class RockerView extends View {
     }
 
     private void init() {
-        outerCirclePaint = new Paint();
-        outerCirclePaint.setColor(ContextCompat.getColor(mContext, R.color.grey));
-        outerCirclePaint.setAlpha(180);
-        outerCirclePaint.setAntiAlias(true);
+        density = mContext.getResources().getDisplayMetrics().density;
+        activeColor = ContextCompat.getColor(mContext, R.color.colorPrimary);
+        inactiveColor = ContextCompat.getColor(mContext, R.color.text_secondary);
 
-        innerCirclePaint = new Paint();
-        innerCirclePaint.setColor(ContextCompat.getColor(mContext, R.color.lightgrey));
-        innerCirclePaint.setAlpha(180);
-        innerCirclePaint.setAntiAlias(true);
+        outerCirclePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        outerCirclePaint.setColor(ContextCompat.getColor(mContext, R.color.joystick_ring_fill));
+        outerCirclePaint.setStyle(Paint.Style.FILL);
 
-        innerIconPaint = new Paint();
-        innerIconPaint.setAlpha(200);
-        innerIconPaint.setAntiAlias(true);
+        outerStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        outerStrokePaint.setColor(ContextCompat.getColor(mContext, R.color.joystick_ring_stroke));
+        outerStrokePaint.setStyle(Paint.Style.STROKE);
+        outerStrokePaint.setStrokeWidth(1.5f * density);
+
+        tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tickPaint.setColor(0x7094A3B8);
+        tickPaint.setStyle(Paint.Style.STROKE);
+        tickPaint.setStrokeCap(Paint.Cap.ROUND);
+        tickPaint.setStrokeWidth(1.5f * density);
+
+        innerShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        innerShadowPaint.setColor(0x1F0F172A);
+        innerShadowPaint.setStyle(Paint.Style.FILL);
+
+        innerCirclePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        innerCirclePaint.setColor(Color.WHITE);
+        innerCirclePaint.setStyle(Paint.Style.FILL);
+
+        innerStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        innerStrokePaint.setStyle(Paint.Style.STROKE);
+        innerStrokePaint.setStrokeWidth(2f * density);
+
+        innerIconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         innerIconPaint.setFilterBitmap(true);
 
         isAuto = true;
-        mRockerBitmap = scaleBitmap(getBitmap(getContext(), R.drawable.ic_lock_close));
+        updateLockVisualState();
+    }
+
+    private void updateLockVisualState() {
+        int tintColor = isAuto ? activeColor : inactiveColor;
+        innerStrokePaint.setColor(isAuto ? activeColor : ContextCompat.getColor(mContext, R.color.text_muted));
+        innerIconPaint.setColorFilter(new PorterDuffColorFilter(tintColor, PorterDuff.Mode.SRC_IN));
+
+        if (mRockerBitmap != null) {
+            mRockerBitmap.recycle();
+        }
+        mRockerBitmap = getBitmap(getContext(), isAuto ? R.drawable.ic_lock_close : R.drawable.ic_lock_open);
         srcRect = new Rect(0, 0, mRockerBitmap.getWidth(), mRockerBitmap.getHeight());
+        updateIconBounds();
+    }
+
+    private void updateIconBounds() {
+        if (innerCircleRadius <= 0) {
+            return;
+        }
+        int half = Math.max(1, Math.round(innerCircleRadius * 0.54f));
+        dstRect = new Rect(
+                (int) (innerCenterX - half),
+                (int) (innerCenterY - half),
+                (int) (innerCenterX + half),
+                (int) (innerCenterY + half));
     }
 
     @Override
@@ -87,17 +139,14 @@ public class RockerView extends View {
             int size = getMeasuredWidth();
             setMeasuredDimension(size, size);
 
-            innerCenterX = (float)size / 2;
-            innerCenterY = (float)size / 2;
-            viewCenterX = (float)size / 2;
-            viewCenterY = (float)size / 2;
-            outerCircleRadius = size / 2;
-            innerCircleRadius = size / 5;
-            dstRect = new Rect(
-                    (int) (innerCenterX - mRockerBitmap.getWidth()),
-                    (int) (innerCenterY - mRockerBitmap.getHeight()),
-                    (int) (innerCenterX + mRockerBitmap.getWidth()),
-                    (int) (innerCenterY + mRockerBitmap.getHeight()));
+            float inset = 2f * density;
+            innerCenterX = (float) size / 2;
+            innerCenterY = (float) size / 2;
+            viewCenterX = (float) size / 2;
+            viewCenterY = (float) size / 2;
+            outerCircleRadius = Math.round(size / 2f - inset);
+            innerCircleRadius = Math.round(size * 0.23f);
+            updateIconBounds();
         }
     }
 
@@ -106,19 +155,29 @@ public class RockerView extends View {
         super.onDraw(canvas);
 
         canvas.drawCircle(viewCenterX, viewCenterY, outerCircleRadius, outerCirclePaint);
-        /* 摇杆的控制部分由两部分组成 */
+        canvas.drawCircle(viewCenterX, viewCenterY, outerCircleRadius, outerStrokePaint);
+
+        // 四向极简刻度指示与中心基准点
+        float tickOuter = outerCircleRadius - 5f * density;
+        float tickInner = outerCircleRadius - 11f * density;
+        canvas.drawLine(viewCenterX, viewCenterY - tickOuter, viewCenterX, viewCenterY - tickInner, tickPaint);
+        canvas.drawLine(viewCenterX, viewCenterY + tickInner, viewCenterX, viewCenterY + tickOuter, tickPaint);
+        canvas.drawLine(viewCenterX - tickOuter, viewCenterY, viewCenterX - tickInner, viewCenterY, tickPaint);
+        canvas.drawLine(viewCenterX + tickInner, viewCenterY, viewCenterX + tickOuter, viewCenterY, tickPaint);
+        canvas.drawCircle(viewCenterX, viewCenterY, 2f * density, tickPaint);
+
+        // 内摇杆球体（微阴影 + 白底 + 状态描边 + 锁图标）
+        canvas.drawCircle(innerCenterX, innerCenterY + 1.5f * density, innerCircleRadius + 1.5f * density, innerShadowPaint);
         canvas.drawCircle(innerCenterX, innerCenterY, innerCircleRadius, innerCirclePaint);
-        canvas.drawBitmap(mRockerBitmap, srcRect, dstRect, innerIconPaint);
+        canvas.drawCircle(innerCenterX, innerCenterY, innerCircleRadius, innerStrokePaint);
+        if (mRockerBitmap != null && dstRect != null) {
+            canvas.drawBitmap(mRockerBitmap, srcRect, dstRect, innerIconPaint);
+        }
     }
 
     @Override
     public boolean performClick() {
-        // Calls the super implementation, which generates an AccessibilityEvent
-        // and calls the onClick() listener on the view, if any
         super.performClick();
-
-        // Handle the action for the custom click here
-
         return true;
     }
 
@@ -155,30 +214,27 @@ public class RockerView extends View {
     }
 
     private void moveToPosition(float x, float y) {
-        float distance = (float) Math.sqrt(Math.pow(x-viewCenterX, 2) + Math.pow(y-viewCenterY, 2)); //触摸点与view中心距离
+        float distance = (float) Math.sqrt(Math.pow(x - viewCenterX, 2) + Math.pow(y - viewCenterY, 2)); //触摸点与view中心距离
+        int maxRadius = outerCircleRadius - innerCircleRadius;
 
-        if (distance < outerCircleRadius-innerCircleRadius) {
+        if (distance < maxRadius) {
             //在自由域之内，触摸点实时作为内圆圆心
             innerCenterX = x;
             innerCenterY = y;
         } else {
             //在自由域之外，内圆圆心在触摸点与外圆圆心的线段上
-            int innerDistance = outerCircleRadius-innerCircleRadius;  //内圆圆心到中心点距离
             //相似三角形的性质，两个相似三角形各边比例相等得到等式
-            innerCenterX = (x-viewCenterX)*innerDistance/distance + viewCenterX;
-            innerCenterY = (y-viewCenterY)*innerDistance/distance + viewCenterY;
+            innerCenterX = (x - viewCenterX) * maxRadius / distance + viewCenterX;
+            innerCenterY = (y - viewCenterY) * maxRadius / distance + viewCenterY;
         }
 
-        dstRect = new Rect(
-                (int) (innerCenterX - mRockerBitmap.getWidth()),
-                (int) (innerCenterY - mRockerBitmap.getHeight()),
-                (int) (innerCenterX + mRockerBitmap.getWidth()),
-                (int) (innerCenterY + mRockerBitmap.getHeight()));
-
+        updateIconBounds();
         invalidate();
-        double angle = Math.toDegrees(Math.atan2((innerCenterX - viewCenterX), (innerCenterY-viewCenterY))) - 90;
-        double r = Math.sqrt(Math.pow(innerCenterX - viewCenterX, 2) + Math.pow(innerCenterY-viewCenterY, 2)) / (outerCircleRadius-innerCircleRadius);
-        mListener.clickAngleInfo(true, angle, r);
+        double angle = Math.toDegrees(Math.atan2((innerCenterX - viewCenterX), (innerCenterY - viewCenterY))) - 90;
+        double r = Math.sqrt(Math.pow(innerCenterX - viewCenterX, 2) + Math.pow(innerCenterY - viewCenterY, 2)) / maxRadius;
+        if (mListener != null) {
+            mListener.clickAngleInfo(true, angle, r);
+        }
     }
 
     private static Bitmap getBitmap(VectorDrawable vectorDrawable) {
@@ -201,33 +257,9 @@ public class RockerView extends View {
         }
     }
 
-    private Bitmap scaleBitmap(Bitmap bitmap) {
-        Matrix mMatrix = new Matrix();
-        mMatrix.postScale(0.45f,0.45f);
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), mMatrix,true);
-    }
-
     private void toggleLockCtrl() {
-        Bitmap bitmap;
-
         isAuto = !isAuto;
-
-        if (isAuto) {
-            bitmap = getBitmap(getContext(), R.drawable.ic_lock_close);
-        } else {
-            bitmap = getBitmap(getContext(), R.drawable.ic_lock_open);
-        }
-        
-        if (mRockerBitmap != null) {
-            mRockerBitmap.recycle();
-        }
-        mRockerBitmap = scaleBitmap(bitmap);
-
-        dstRect = new Rect(
-                (int) (innerCenterX - mRockerBitmap.getWidth()),
-                (int) (innerCenterY - mRockerBitmap.getHeight()),
-                (int) (innerCenterX + mRockerBitmap.getWidth()),
-                (int) (innerCenterY + mRockerBitmap.getHeight()));
+        updateLockVisualState();
     }
 
     public void setListener(RockerViewClickListener mListener) {

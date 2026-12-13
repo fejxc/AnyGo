@@ -4,38 +4,38 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
-
-import androidx.appcompat.app.ActionBar;
-import androidx.appcompat.app.AlertDialog;
-import androidx.preference.PreferenceManager;
-
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.ListView;
-import android.widget.SearchView;
-import android.widget.SimpleAdapter;
-import android.widget.TextView;
-import android.widget.EditText;
+import android.view.ViewGroup;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.PopupMenu;
-import android.view.Gravity;
+import android.widget.SearchView;
+import android.widget.TextView;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Objects;
-import java.util.Locale;
-import java.util.List;
-import java.util.Map;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.ActionBar;
+import androidx.preference.PreferenceManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.sunyun.anygo.database.DataBaseHistoryLocation;
 import com.sunyun.anygo.utils.GoUtils;
 import com.sunyun.anygo.utils.MapUtils;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 
 public class HistoryActivity extends BaseActivity {
     public static final String KEY_ID = "KEY_ID";
@@ -44,49 +44,66 @@ public class HistoryActivity extends BaseActivity {
     public static final String KEY_LNG_LAT_WGS = "KEY_LNG_LAT_WGS";
     public static final String KEY_LNG_LAT_CUSTOM = "KEY_LNG_LAT_CUSTOM";
 
-    private ListView mRecordListView;
+    private static class HistoryRecord {
+        final int id;
+        final String location;
+        final String time;
+        final double wgsLng;
+        final double wgsLat;
+        final String coordDisplay;
+
+        HistoryRecord(int id, String location, String time, double wgsLng, double wgsLat, String coordDisplay) {
+            this.id = id;
+            this.location = location;
+            this.time = time;
+            this.wgsLng = wgsLng;
+            this.wgsLat = wgsLat;
+            this.coordDisplay = coordDisplay;
+        }
+    }
+
+    private RecyclerView mRecordRecyclerView;
+    private View mEmptyStateContainer;
     private TextView noRecordText;
-    private LinearLayout mSearchLayout;
+    private TextView emptyHintText;
+    private View mSearchLayout;
     private SQLiteDatabase mHistoryLocationDB;
-    private List<Map<String, Object>> mAllRecord;
+    private final List<HistoryRecord> mAllRecord = new ArrayList<>();
+    private final List<HistoryRecord> mDisplayRecord = new ArrayList<>();
+    private HistoryAdapter mAdapter;
     private SharedPreferences sharedPreferences;
+    private String mCurrentQuery = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        /* 为了启动欢迎页全屏，状态栏被设置了透明，但是会导致其他页面状态栏空白
-         * 这里设计如下：
-         * 1. 除了 WelcomeActivity 之外的所有 Activity 均继承 BaseActivity
-         * 2. WelcomeActivity 单独处理，其他 Activity 手动填充 StatusBar
-         * */
         getWindow().setStatusBarColor(getResources().getColor(R.color.colorPrimary, this.getTheme()));
 
         setContentView(R.layout.activity_history);
 
         ActionBar actionBar = getSupportActionBar();
-        if(actionBar != null) {
+        if (actionBar != null) {
             actionBar.setDisplayHomeAsUpEnabled(true);
         }
 
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
 
         initLocationDataBase();
-
         initSearchView();
-
         initRecordListView();
     }
 
     @Override
     protected void onDestroy() {
-        mHistoryLocationDB.close();
+        if (mHistoryLocationDB != null) {
+            mHistoryLocationDB.close();
+        }
         super.onDestroy();
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        // Inflate the menu; this add items to the action bar if it is present.
         getMenuInflater().inflate(R.menu.menu_history, menu);
         return true;
     }
@@ -96,12 +113,12 @@ public class HistoryActivity extends BaseActivity {
         int id = item.getItemId();
 
         if (id == android.R.id.home) {
-            this.finish(); // back button
+            this.finish();
             return true;
-        } else if (id ==  R.id.action_delete) {
-            new AlertDialog.Builder(HistoryActivity.this)
-                    .setTitle("警告")//这里是表头的内容
-                    .setMessage("确定要删除全部历史记录吗?")//这里是中间显示的具体信息
+        } else if (id == R.id.action_delete) {
+            new MaterialAlertDialogBuilder(HistoryActivity.this)
+                    .setTitle("警告")
+                    .setMessage("确定要删除全部历史记录吗?")
                     .setPositiveButton("确定",
                             (dialog, which) -> {
                                 if (deleteRecord(-1)) {
@@ -109,9 +126,7 @@ public class HistoryActivity extends BaseActivity {
                                     updateRecordList();
                                 }
                             })
-                    .setNegativeButton("取消",
-                            (dialog, which) -> {
-                            })
+                    .setNegativeButton("取消", null)
                     .show();
             return true;
         }
@@ -130,41 +145,29 @@ public class HistoryActivity extends BaseActivity {
         recordArchive();
     }
 
-    //sqlite 操作 查询所有记录
-    private List<Map<String, Object>> fetchAllRecord() {
-        List<Map<String, Object>> data = new ArrayList<>();
+    private List<HistoryRecord> fetchAllRecord() {
+        List<HistoryRecord> data = new ArrayList<>();
 
-        try {
-            Cursor cursor = mHistoryLocationDB.query(DataBaseHistoryLocation.TABLE_NAME, null,
-                    DataBaseHistoryLocation.DB_COLUMN_ID + " > ?", new String[] {"0"},
-                    null, null, DataBaseHistoryLocation.DB_COLUMN_TIMESTAMP + " DESC", null);
+        try (Cursor cursor = mHistoryLocationDB.query(DataBaseHistoryLocation.TABLE_NAME, null,
+                DataBaseHistoryLocation.DB_COLUMN_ID + " > ?", new String[]{"0"},
+                null, null, DataBaseHistoryLocation.DB_COLUMN_TIMESTAMP + " DESC", null)) {
 
             while (cursor.moveToNext()) {
-                Map<String, Object> item = new HashMap<>();
-                int ID = cursor.getInt(0);
-                String Location = cursor.getString(1);
-                String Longitude = cursor.getString(2);
-                String Latitude = cursor.getString(3);
-                long TimeStamp = cursor.getInt(4);
-                // WGS-84 列（第 2/3 列）新旧数据均正确；地图显示坐标由其转 GCJ-02 得出
-                double[] gcjFetched = MapUtils.wgs2gcj02(Double.parseDouble(Longitude), Double.parseDouble(Latitude));
-                Log.d("TB", ID + "\t" + Location + "\t" + Longitude + "\t" + Latitude + "\t" + TimeStamp);
-                BigDecimal bigDecimalLongitude = BigDecimal.valueOf(Double.parseDouble(Longitude));
-                BigDecimal bigDecimalLatitude = BigDecimal.valueOf(Double.parseDouble(Latitude));
-                BigDecimal bigDecimalGcjLongitude = BigDecimal.valueOf(gcjFetched[0]);
-                BigDecimal bigDecimalGcjLatitude = BigDecimal.valueOf(gcjFetched[1]);
-                double doubleLongitude = bigDecimalLongitude.setScale(11, RoundingMode.HALF_UP).doubleValue();
-                double doubleLatitude = bigDecimalLatitude.setScale(11, RoundingMode.HALF_UP).doubleValue();
-                double doubleGcjLongitude = bigDecimalGcjLongitude.setScale(11, RoundingMode.HALF_UP).doubleValue();
-                double doubleGcjLatitude = bigDecimalGcjLatitude.setScale(11, RoundingMode.HALF_UP).doubleValue();
-                item.put(KEY_ID, Integer.toString(ID));
-                item.put(KEY_LOCATION, Location);
-                item.put(KEY_TIME, GoUtils.timeStamp2Date(Long.toString(TimeStamp)));
-                item.put(KEY_LNG_LAT_WGS, "[经度:" + doubleLongitude + " 纬度:" + doubleLatitude + "]");
-                item.put(KEY_LNG_LAT_CUSTOM, "[经度:" + doubleGcjLongitude + " 纬度:" + doubleGcjLatitude + "]");
-                data.add(item);
+                int id = cursor.getInt(0);
+                String location = cursor.getString(1);
+                double wgsLng = Double.parseDouble(cursor.getString(2));
+                double wgsLat = Double.parseDouble(cursor.getString(3));
+                long timeStamp = cursor.getInt(4);
+                double[] gcjFetched = MapUtils.wgs2gcj02(wgsLng, wgsLat);
+                String coordDisplay = String.format(Locale.US, "%.5f, %.5f", gcjFetched[0], gcjFetched[1]);
+                data.add(new HistoryRecord(
+                        id,
+                        location == null ? "" : location,
+                        GoUtils.timeStamp2Date(Long.toString(timeStamp)),
+                        wgsLng,
+                        wgsLat,
+                        coordDisplay));
             }
-            cursor.close();
         } catch (Exception e) {
             data.clear();
             Log.e("HistoryActivity", "ERROR - fetchAllRecord");
@@ -177,28 +180,28 @@ public class HistoryActivity extends BaseActivity {
         double limits;
         try {
             limits = Double.parseDouble(sharedPreferences.getString("setting_pos_history", getResources().getString(R.string.history_expiration)));
-        } catch (NumberFormatException e) {  // GOOD: The exception is caught.
+        } catch (NumberFormatException e) {
             limits = 7;
         }
         final long weekSecond = (long) (limits * 24 * 60 * 60);
 
         try {
             mHistoryLocationDB.delete(DataBaseHistoryLocation.TABLE_NAME,
-                    DataBaseHistoryLocation.DB_COLUMN_TIMESTAMP + " < ?", new String[] {Long.toString(System.currentTimeMillis() / 1000 - weekSecond)});
+                    DataBaseHistoryLocation.DB_COLUMN_TIMESTAMP + " < ?", new String[]{Long.toString(System.currentTimeMillis() / 1000 - weekSecond)});
         } catch (Exception e) {
             Log.e("HistoryActivity", "ERROR - recordArchive");
         }
     }
 
-    private boolean deleteRecord(int ID) {
+    private boolean deleteRecord(int id) {
         boolean deleteRet = true;
 
         try {
-            if (ID <= -1) {
-                mHistoryLocationDB.delete(DataBaseHistoryLocation.TABLE_NAME,null, null);
+            if (id <= -1) {
+                mHistoryLocationDB.delete(DataBaseHistoryLocation.TABLE_NAME, null, null);
             } else {
                 mHistoryLocationDB.delete(DataBaseHistoryLocation.TABLE_NAME,
-                        DataBaseHistoryLocation.DB_COLUMN_ID + " = ?", new String[] {Integer.toString(ID)});
+                        DataBaseHistoryLocation.DB_COLUMN_ID + " = ?", new String[]{Integer.toString(id)});
             }
         } catch (Exception e) {
             deleteRet = false;
@@ -210,90 +213,106 @@ public class HistoryActivity extends BaseActivity {
 
     private void initSearchView() {
         SearchView mSearchView = findViewById(R.id.searchView);
-        mSearchView.onActionViewExpanded();// 当展开无输入内容的时候，没有关闭的图标
-        mSearchView.setSubmitButtonEnabled(false);//显示提交按钮
+        mSearchView.onActionViewExpanded();
+        mSearchView.setSubmitButtonEnabled(false);
         mSearchView.setFocusable(false);
         mSearchView.clearFocus();
         mSearchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
-            public boolean onQueryTextSubmit(String query) {// 当点击搜索按钮时触发该方法
+            public boolean onQueryTextSubmit(String query) {
                 return false;
             }
 
             @Override
-            public boolean onQueryTextChange(String newText) {// 当搜索内容改变时触发该方法
-                if (TextUtils.isEmpty(newText)) {
-                    SimpleAdapter simAdapt = new SimpleAdapter(
-                            HistoryActivity.this.getBaseContext(),
-                            mAllRecord,
-                            R.layout.history_item,
-                            new String[]{KEY_ID, KEY_LOCATION, KEY_TIME, KEY_LNG_LAT_WGS, KEY_LNG_LAT_CUSTOM}, // 与下面数组元素要一一对应
-                            new int[]{R.id.LocationID, R.id.LocationText, R.id.TimeText, R.id.WGSLatLngText, R.id.BDLatLngText});
-                    mRecordListView.setAdapter(simAdapt);
-                } else {
-                    List<Map<String, Object>> searchRet = new ArrayList<>();
-                    for (int i = 0; i < mAllRecord.size(); i++){
-                        if (mAllRecord.get(i).toString().indexOf(newText) > 0){
-                            searchRet.add(mAllRecord.get(i));
-                        }
-                    }
-                    if (!searchRet.isEmpty()) {
-                        SimpleAdapter simAdapt = new SimpleAdapter(
-                                HistoryActivity.this.getBaseContext(),
-                                searchRet,
-                                R.layout.history_item,
-                                new String[]{KEY_ID, KEY_LOCATION, KEY_TIME, KEY_LNG_LAT_WGS, KEY_LNG_LAT_CUSTOM}, // 与下面数组元素要一一对应
-                                new int[]{R.id.LocationID, R.id.LocationText, R.id.TimeText, R.id.WGSLatLngText, R.id.BDLatLngText});
-                        mRecordListView.setAdapter(simAdapt);
-                    } else {
-                        GoUtils.DisplayToast(HistoryActivity.this, getResources().getString(R.string.history_error_search));
-                        SimpleAdapter simAdapt = new SimpleAdapter(
-                                HistoryActivity.this.getBaseContext(),
-                                mAllRecord,
-                                R.layout.history_item,
-                                new String[]{KEY_ID, KEY_LOCATION, KEY_TIME, KEY_LNG_LAT_WGS, KEY_LNG_LAT_CUSTOM}, // 与下面数组元素要一一对应
-                                new int[]{R.id.LocationID, R.id.LocationText, R.id.TimeText, R.id.WGSLatLngText, R.id.BDLatLngText});
-                        mRecordListView.setAdapter(simAdapt);
-                    }
-                }
-
+            public boolean onQueryTextChange(String newText) {
+                mCurrentQuery = newText == null ? "" : newText.trim();
+                applyFilterAndRefresh();
                 return false;
             }
         });
     }
 
-    private void showDeleteDialog(String locID) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("警告");
-        builder.setMessage("确定要删除该项历史记录吗?");
-        builder.setPositiveButton("确定", (dialog, whichButton) -> {
-            boolean deleteRet = deleteRecord(Integer.parseInt(locID));
-            if (deleteRet) {
-                GoUtils.DisplayToast(HistoryActivity.this, getResources().getString(R.string.history_delete_ok));
-                updateRecordList();
+    private void applyFilterAndRefresh() {
+        mDisplayRecord.clear();
+        if (TextUtils.isEmpty(mCurrentQuery)) {
+            mDisplayRecord.addAll(mAllRecord);
+        } else {
+            String q = mCurrentQuery.toLowerCase(Locale.ROOT);
+            for (HistoryRecord rec : mAllRecord) {
+                if (rec.location.toLowerCase(Locale.ROOT).contains(q)
+                        || rec.time.toLowerCase(Locale.ROOT).contains(q)
+                        || rec.coordDisplay.toLowerCase(Locale.ROOT).contains(q)) {
+                    mDisplayRecord.add(rec);
+                }
             }
-        });
-        builder.setNegativeButton("取消", null);
+        }
 
-        builder.show();
+        if (mAllRecord.isEmpty()) {
+            mSearchLayout.setVisibility(View.GONE);
+            mRecordRecyclerView.setVisibility(View.GONE);
+            noRecordText.setText(R.string.history_idle);
+            emptyHintText.setVisibility(View.VISIBLE);
+            mEmptyStateContainer.setVisibility(View.VISIBLE);
+        } else if (mDisplayRecord.isEmpty()) {
+            mSearchLayout.setVisibility(View.VISIBLE);
+            mRecordRecyclerView.setVisibility(View.GONE);
+            noRecordText.setText(R.string.history_error_search);
+            emptyHintText.setVisibility(View.GONE);
+            mEmptyStateContainer.setVisibility(View.VISIBLE);
+        } else {
+            mSearchLayout.setVisibility(View.VISIBLE);
+            mEmptyStateContainer.setVisibility(View.GONE);
+            mRecordRecyclerView.setVisibility(View.VISIBLE);
+        }
+
+        if (mAdapter != null) {
+            mAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void showDeleteDialog(String locID) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("警告")
+                .setMessage("确定要删除该项历史记录吗?")
+                .setPositiveButton("确定", (dialog, whichButton) -> {
+                    if (deleteRecord(Integer.parseInt(locID))) {
+                        GoUtils.DisplayToast(HistoryActivity.this, getResources().getString(R.string.history_delete_ok));
+                        updateRecordList();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void showInputDialog(String locID, String name) {
-        final EditText input = new EditText(this);
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20 * density);
+        int padTop = Math.round(8 * density);
+
+        TextInputLayout til = new TextInputLayout(this, null,
+                com.google.android.material.R.style.Widget_MaterialComponents_TextInputLayout_OutlinedBox);
+        til.setHint("名称");
+        til.setBoxCornerRadii(12 * density, 12 * density, 12 * density, 12 * density);
+        til.setPadding(padH, padTop, padH, 0);
+
+        TextInputEditText input = new TextInputEditText(til.getContext());
         input.setInputType(InputType.TYPE_CLASS_TEXT);
         input.setText(name);
+        if (name != null) {
+            input.setSelection(name.length());
+        }
+        til.addView(input);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("名称");
-        builder.setView(input);
-        builder.setPositiveButton("确认", (dialog, whichButton) -> {
-            String userInput = input.getText().toString();
-            DataBaseHistoryLocation.updateHistoryLocation(mHistoryLocationDB, locID, userInput);
-            updateRecordList();
-        });
-        builder.setNegativeButton("取消", null);
-
-        builder.show();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("编辑名称")
+                .setView(til)
+                .setPositiveButton("确认", (dialog, whichButton) -> {
+                    String userInput = input.getText() == null ? "" : input.getText().toString();
+                    DataBaseHistoryLocation.updateHistoryLocation(mHistoryLocationDB, locID, userInput);
+                    updateRecordList();
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private String[] randomOffset(String longitude, String latitude) {
@@ -303,11 +322,11 @@ public class HistoryActivity extends BaseActivity {
         double lon = Double.parseDouble(longitude);
         double lat = Double.parseDouble(latitude);
 
-        double randomLonOffset = (Math.random() * 2 - 1) * lon_max_offset;  // Longitude offset (meters)
-        double randomLatOffset = (Math.random() * 2 - 1) * lat_max_offset;  // Latitude offset (meters)
+        double randomLonOffset = (Math.random() * 2 - 1) * lon_max_offset;
+        double randomLatOffset = (Math.random() * 2 - 1) * lat_max_offset;
 
-        lon += randomLonOffset / 111320;    // (meters -> longitude)
-        lat += randomLatOffset / 110574;    // (meters -> latitude)
+        lon += randomLonOffset / 111320;
+        lat += randomLatOffset / 110574;
 
         String offsetMessage = String.format(Locale.US, "经度偏移: %.2f米\n纬度偏移: %.2f米", randomLonOffset, randomLatOffset);
         GoUtils.DisplayToast(this, offsetMessage);
@@ -316,87 +335,112 @@ public class HistoryActivity extends BaseActivity {
     }
 
     private void initRecordListView() {
+        mEmptyStateContainer = findViewById(R.id.empty_state_container);
+        ImageView emptyIcon = findViewById(R.id.empty_state_icon);
+        emptyIcon.setImageResource(R.drawable.ic_history);
         noRecordText = findViewById(R.id.record_no_textview);
+        emptyHintText = findViewById(R.id.empty_state_hint);
         mSearchLayout = findViewById(R.id.search_linear);
-        mRecordListView = findViewById(R.id.record_list_view);
-        mRecordListView.setOnItemClickListener((adapterView, view, i, l) -> {
-            String gcjLongitude;
-            String gcjLatitude;
-            String name;
-            name = (String) ((TextView) view.findViewById(R.id.LocationText)).getText();
-            // 读 WGS-84 文本转 GCJ-02（新旧数据均正确）
-            String wgsLatLng = (String) ((TextView) view.findViewById(R.id.WGSLatLngText)).getText();
-            wgsLatLng = wgsLatLng.substring(wgsLatLng.indexOf('[') + 1, wgsLatLng.indexOf(']'));
-            String[] latLngStr = wgsLatLng.split(" ");
-            String wgsLongitude = latLngStr[0].substring(latLngStr[0].indexOf(':') + 1);
-            String wgsLatitude = latLngStr[1].substring(latLngStr[1].indexOf(':') + 1);
-            double[] gcjFromWgs = MapUtils.wgs2gcj02(Double.parseDouble(wgsLongitude), Double.parseDouble(wgsLatitude));
-            gcjLongitude = String.valueOf(gcjFromWgs[0]);
-            gcjLatitude = String.valueOf(gcjFromWgs[1]);
 
-            // Random offset（在 GCJ-02 显示坐标上偏移）
-            if(sharedPreferences.getBoolean("setting_random_offset", false)) {
-                String[] offsetResult = randomOffset(gcjLongitude, gcjLatitude);
-                gcjLongitude = offsetResult[0];
-                gcjLatitude = offsetResult[1];
-            }
-
-            if (!MainActivity.showLocation(name, gcjLongitude, gcjLatitude)) {
-                GoUtils.DisplayToast(this, getResources().getString(R.string.history_error_location));
-            }
-            this.finish();
-        });
-
-        mRecordListView.setOnItemLongClickListener((parent, view, position, id) -> {
-            PopupMenu popupMenu = new PopupMenu(HistoryActivity.this, view);
-            popupMenu.setGravity(Gravity.END | Gravity.BOTTOM);
-            popupMenu.getMenu().add("编辑");
-            popupMenu.getMenu().add("删除");
-
-            popupMenu.setOnMenuItemClickListener(item -> {
-                String locID = ((TextView) view.findViewById(R.id.LocationID)).getText().toString();
-                String name = ((TextView) view.findViewById(R.id.LocationText)).getText().toString();
-                switch (item.getTitle().toString()) {
-                    case "编辑":
-                        showInputDialog(locID, name);
-                        return true;
-                    case "删除":
-                        showDeleteDialog(locID);
-                        return true;
-                    default:
-                        return false;
-                }
-            });
-
-            popupMenu.show();
-            return true;
-        });
+        mRecordRecyclerView = findViewById(R.id.record_recycler_view);
+        mRecordRecyclerView.setLayoutManager(new LinearLayoutManager(this));
+        mAdapter = new HistoryAdapter();
+        mRecordRecyclerView.setAdapter(mAdapter);
 
         updateRecordList();
     }
 
+    private void onRecordSelected(HistoryRecord rec) {
+        double[] gcjFromWgs = MapUtils.wgs2gcj02(rec.wgsLng, rec.wgsLat);
+        String gcjLongitude = String.valueOf(gcjFromWgs[0]);
+        String gcjLatitude = String.valueOf(gcjFromWgs[1]);
+
+        if (sharedPreferences.getBoolean("setting_random_offset", false)) {
+            String[] offsetResult = randomOffset(gcjLongitude, gcjLatitude);
+            gcjLongitude = offsetResult[0];
+            gcjLatitude = offsetResult[1];
+        }
+
+        if (!MainActivity.showLocation(rec.location, gcjLongitude, gcjLatitude)) {
+            GoUtils.DisplayToast(this, getResources().getString(R.string.history_error_location));
+        }
+        this.finish();
+    }
+
+    private void showRecordMenu(View anchor, HistoryRecord rec) {
+        PopupMenu popupMenu = new PopupMenu(HistoryActivity.this, anchor);
+        popupMenu.setGravity(Gravity.END);
+        popupMenu.getMenu().add(R.string.action_edit);
+        popupMenu.getMenu().add(R.string.action_delete);
+
+        popupMenu.setOnMenuItemClickListener(item -> {
+            String title = item.getTitle().toString();
+            if (title.equals(getString(R.string.action_edit))) {
+                showInputDialog(String.valueOf(rec.id), rec.location);
+                return true;
+            } else if (title.equals(getString(R.string.action_delete))) {
+                showDeleteDialog(String.valueOf(rec.id));
+                return true;
+            }
+            return false;
+        });
+
+        popupMenu.show();
+    }
+
     private void updateRecordList() {
-        mAllRecord = fetchAllRecord();
+        mAllRecord.clear();
+        mAllRecord.addAll(fetchAllRecord());
+        applyFilterAndRefresh();
+    }
 
-        if (mAllRecord.isEmpty()) {
-            mRecordListView.setVisibility(View.GONE);
-            mSearchLayout.setVisibility(View.GONE);
-            noRecordText.setVisibility(View.VISIBLE);
-        } else {
-            noRecordText.setVisibility(View.GONE);
-            mRecordListView.setVisibility(View.VISIBLE);
-            mSearchLayout.setVisibility(View.VISIBLE);
+    private class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHolder> {
+        @NonNull
+        @Override
+        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_location_card, parent, false);
+            return new ViewHolder(v);
+        }
 
-            try {
-                SimpleAdapter simAdapt = new SimpleAdapter(
-                        this,
-                        mAllRecord,
-                        R.layout.history_item,
-                        new String[]{KEY_ID, KEY_LOCATION, KEY_TIME, KEY_LNG_LAT_WGS, KEY_LNG_LAT_CUSTOM},
-                        new int[]{R.id.LocationID, R.id.LocationText, R.id.TimeText, R.id.WGSLatLngText, R.id.BDLatLngText});
-                mRecordListView.setAdapter(simAdapt);
-            } catch (Exception e) {
-                Log.e("HistoryActivity", "ERROR - updateRecordList");
+        @Override
+        public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+            HistoryRecord rec = mDisplayRecord.get(position);
+            holder.badgeIcon.setImageResource(R.drawable.ic_history);
+            holder.title.setText(rec.location);
+            holder.subtitle.setText(rec.time);
+            holder.subtitle.setVisibility(View.VISIBLE);
+            holder.coord.setText(rec.coordDisplay);
+            holder.meta.setVisibility(View.GONE);
+
+            holder.itemView.setOnClickListener(v -> onRecordSelected(rec));
+            holder.itemView.setOnLongClickListener(v -> {
+                showRecordMenu(holder.actionBtn, rec);
+                return true;
+            });
+            holder.actionBtn.setOnClickListener(v -> showRecordMenu(v, rec));
+        }
+
+        @Override
+        public int getItemCount() {
+            return mDisplayRecord.size();
+        }
+
+        class ViewHolder extends RecyclerView.ViewHolder {
+            final ImageView badgeIcon;
+            final TextView title;
+            final TextView subtitle;
+            final TextView coord;
+            final TextView meta;
+            final ImageButton actionBtn;
+
+            ViewHolder(@NonNull View itemView) {
+                super(itemView);
+                badgeIcon = itemView.findViewById(R.id.item_badge_icon);
+                title = itemView.findViewById(R.id.item_title);
+                subtitle = itemView.findViewById(R.id.item_subtitle);
+                coord = itemView.findViewById(R.id.item_coord);
+                meta = itemView.findViewById(R.id.item_meta);
+                actionBtn = itemView.findViewById(R.id.item_action_btn);
             }
         }
     }

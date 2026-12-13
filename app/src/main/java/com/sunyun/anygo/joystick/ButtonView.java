@@ -55,377 +55,97 @@ public class ButtonView extends LinearLayout {
         initButtonView();
     }
 
+    private int activeColor() {
+        return getResources().getColor(R.color.colorAccent, mContext.getTheme());
+    }
+
+    private int normalColor() {
+        return getResources().getColor(R.color.icon_normal, mContext.getTheme());
+    }
+
+    private void clearDirectionStates() {
+        int normal = normalColor();
+        isNorth = false;
+        isSouth = false;
+        isWest = false;
+        isEast = false;
+        isEastNorth = false;
+        isEastSouth = false;
+        isWestNorth = false;
+        isWestSouth = false;
+        btnNorth.setColorFilter(normal);
+        btnSouth.setColorFilter(normal);
+        btnWest.setColorFilter(normal);
+        btnEast.setColorFilter(normal);
+        btnEastNorth.setColorFilter(normal);
+        btnEastSouth.setColorFilter(normal);
+        btnWestNorth.setColorFilter(normal);
+        btnWestSouth.setColorFilter(normal);
+    }
+
     private void initButtonView() {
         btnCenter = findViewById(R.id.btn_center);
+        btnNorth = findViewById(R.id.btn_north);
+        btnSouth = findViewById(R.id.btn_south);
+        btnWest = findViewById(R.id.btn_west);
+        btnEast = findViewById(R.id.btn_east);
+        btnEastNorth = findViewById(R.id.btn_north_east);
+        btnEastSouth = findViewById(R.id.btn_south_east);
+        btnWestNorth = findViewById(R.id.btn_north_west);
+        btnWestSouth = findViewById(R.id.btn_south_west);
+
+        clearDirectionStates();
+
         btnCenter.setOnClickListener(view -> {
             if (!isCenter) {
                 isCenter = true;
                 btnCenter.setImageResource(R.drawable.ic_lock_close);
-                btnCenter.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
+                btnCenter.setColorFilter(activeColor());
             } else {
                 isCenter = false;
                 btnCenter.setImageResource(R.drawable.ic_lock_open);
-                btnCenter.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
+                btnCenter.setColorFilter(normalColor());
 
-                if (isNorth) {
-                    isNorth = false;
-                    btnNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                }
-                if (isSouth) {
-                    isSouth = false;
-                    btnSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                }
-                if (isWest) {
-                    isWest = false;
-                    btnWest.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                }
-                if (isEast) {
-                    isEast = false;
-                    btnEast.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                }
-                if (isEastNorth) {
-                    isEastNorth = false;
-                    btnEastNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                }
-                if (isEastSouth) {
-                    isEastSouth = false;
-                    btnEastSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                }
-                if (isWestNorth) {
-                    isWestNorth = false;
-                    btnWestNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                }
-                if (isWestSouth) {
-                    isWestSouth = false;
-                    btnWestSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                }
+                clearDirectionStates();
                 if (mListener != null) {
-                    mListener.clickAngleInfo(false,0, 0);
+                    mListener.clickAngleInfo(false, 0, 0);
                 }
             }
         });
         /* 默认 */
         isCenter = true;
-        btnCenter.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
+        btnCenter.setColorFilter(activeColor());
 
-        isNorth = false;
-        btnNorth = findViewById(R.id.btn_north);
-        btnNorth.setOnClickListener(view -> {
-            if (isCenter) {
-                if (!isNorth) {
-                    isNorth = true;
-                    btnNorth.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
+        btnNorth.setOnClickListener(view -> handleDirectionClick(btnNorth, isNorth, 90, () -> isNorth = true));
+        btnSouth.setOnClickListener(view -> handleDirectionClick(btnSouth, isSouth, 270, () -> isSouth = true));
+        btnWest.setOnClickListener(view -> handleDirectionClick(btnWest, isWest, 180, () -> isWest = true));
+        btnEast.setOnClickListener(view -> handleDirectionClick(btnEast, isEast, 0, () -> isEast = true));
+        btnEastNorth.setOnClickListener(view -> handleDirectionClick(btnEastNorth, isEastNorth, 45, () -> isEastNorth = true));
+        btnEastSouth.setOnClickListener(view -> handleDirectionClick(btnEastSouth, isEastSouth, 315, () -> isEastSouth = true));
+        btnWestNorth.setOnClickListener(view -> handleDirectionClick(btnWestNorth, isWestNorth, 135, () -> isWestNorth = true));
+        btnWestSouth.setOnClickListener(view -> handleDirectionClick(btnWestSouth, isWestSouth, 225, () -> isWestSouth = true));
+    }
 
-                    isSouth = false;
-                    btnSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWest = false;
-                    btnWest.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEast = false;
-                    btnEast.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastNorth = false;
-                    btnEastNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastSouth = false;
-                    btnEastSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestNorth = false;
-                    btnWestNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestSouth = false;
-                    btnWestSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(true,90, 1);
-                    }
-                } else {
-                    isNorth = false;
-                    btnNorth.setImageResource(R.drawable.ic_up);
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(false,90, 0);
-                    }
+    private void handleDirectionClick(ImageButton button, boolean currentlyActive, double angle, Runnable markActive) {
+        if (isCenter) {
+            if (!currentlyActive) {
+                clearDirectionStates();
+                markActive.run();
+                button.setColorFilter(activeColor());
+                if (mListener != null) {
+                    mListener.clickAngleInfo(true, angle, 1);
                 }
             } else {
+                clearDirectionStates();
                 if (mListener != null) {
-                    mListener.clickAngleInfo(false,90, 1);
+                    mListener.clickAngleInfo(false, angle, 0);
                 }
             }
-        });
-
-        isSouth = false;
-        btnSouth = findViewById(R.id.btn_south);
-        btnSouth.setOnClickListener(view -> {
-            if (isCenter) {
-                if (!isSouth) {
-                    isSouth = true;
-                    btnSouth.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-
-                    isNorth = false;
-                    btnNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWest = false;
-                    btnWest.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEast = false;
-                    btnEast.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastNorth = false;
-                    btnEastNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastSouth = false;
-                    btnEastSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestNorth = false;
-                    btnWestNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestSouth = false;
-                    btnWestSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(true,270, 1);
-                    }
-                } else {
-                    isSouth = false;
-                    btnSouth.setImageResource(R.drawable.ic_down);
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(false,270, 0);
-                    }
-                }
-            } else {
-                if (mListener != null) {
-                    mListener.clickAngleInfo(false,270, 1);
-                }
+        } else {
+            if (mListener != null) {
+                mListener.clickAngleInfo(false, angle, 1);
             }
-        });
-
-        isWest = false;
-        btnWest = findViewById(R.id.btn_west);
-        btnWest.setOnClickListener(view -> {
-            if (isCenter) {
-                if (!isWest) {
-                    isWest = true;
-                    btnWest.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-
-                    isSouth = false;
-                    btnSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isNorth = false;
-                    btnNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEast = false;
-                    btnEast.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastNorth = false;
-                    btnEastNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastSouth = false;
-                    btnEastSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestNorth = false;
-                    btnWestNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestSouth = false;
-                    btnWestSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(true,180, 1);
-                    }
-                } else {
-                    isWest = false;
-                    btnWest.setImageResource(R.drawable.ic_left);
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(false,180, 0);
-                    }
-                }
-            } else {
-                if (mListener != null) {
-                    mListener.clickAngleInfo(false,180, 1);
-                }
-            }
-        });
-
-        isEast = false;
-        btnEast = findViewById(R.id.btn_east);
-        btnEast.setOnClickListener(view -> {
-            if (isCenter) {
-                if (!isEast) {
-                    isEast = true;
-                    btnEast.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-
-                    isSouth = false;
-                    btnSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isNorth = false;
-                    btnNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWest = false;
-                    btnWest.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastNorth = false;
-                    btnEastNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastSouth = false;
-                    btnEastSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestNorth = false;
-                    btnWestNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestSouth = false;
-                    btnWestSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(true,0, 1);
-                    }
-                } else {
-                    isEast = false;
-                    btnEast.setImageResource(R.drawable.ic_right);
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(false,0, 0);
-                    }
-                }
-            } else {
-                if (mListener != null) {
-                    mListener.clickAngleInfo(false,0, 1);
-                }
-            }
-        });
-
-        isEastNorth = false;
-        btnEastNorth = findViewById(R.id.btn_north_east);
-        btnEastNorth.setOnClickListener(view -> {
-            if (isCenter) {
-                if (!isEastNorth) {
-                    isEastNorth = true;
-                    btnEastNorth.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-
-                    isSouth = false;
-                    btnSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isNorth = false;
-                    btnNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWest = false;
-                    btnWest.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEast = false;
-                    btnEast.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastSouth = false;
-                    btnEastSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestNorth = false;
-                    btnWestNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestSouth = false;
-                    btnWestSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(true,45, 1);
-                    }
-                } else {
-                    isEastNorth = false;
-                    btnEastNorth.setImageResource(R.drawable.ic_right_up);
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(false,45, 0);
-                    }
-                }
-            } else {
-                if (mListener != null) {
-                    mListener.clickAngleInfo(false,45, 1);
-                }
-            }
-        });
-
-        isEastSouth = false;
-        btnEastSouth = findViewById(R.id.btn_south_east);
-        btnEastSouth.setOnClickListener(view -> {
-            if (isCenter) {
-                if (!isEastSouth) {
-                    isEastSouth = true;
-                    btnEastSouth.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-
-                    isSouth = false;
-                    btnSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isNorth = false;
-                    btnNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWest = false;
-                    btnWest.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEast = false;
-                    btnEast.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastNorth = false;
-                    btnEastNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestNorth = false;
-                    btnWestNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestSouth = false;
-                    btnWestSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(true,315, 1);
-                    }
-                } else {
-                    isEastSouth = false;
-                    btnEastSouth.setImageResource(R.drawable.ic_right_down);
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(false,315, 0);
-                    }
-                }
-            } else {
-                if (mListener != null) {
-                    mListener.clickAngleInfo(false,315, 1);
-                }
-            }
-        });
-
-        isWestNorth = false;
-        btnWestNorth = findViewById(R.id.btn_north_west);
-        btnWestNorth.setOnClickListener(view -> {
-            if (isCenter) {
-                if (!isWestNorth) {
-                    isWestNorth = true;
-                    btnWestNorth.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-
-                    isSouth = false;
-                    btnSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isNorth = false;
-                    btnNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWest = false;
-                    btnWest.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEast = false;
-                    btnEast.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastNorth = false;
-                    btnEastNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastSouth = false;
-                    btnEastSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestSouth = false;
-                    btnWestSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(true,135, 1);
-                    }
-                } else {
-                    isWestNorth = false;
-                    btnWestNorth.setImageResource(R.drawable.ic_left_up);
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(false,135, 0);
-                    }
-                }
-            } else {
-                if (mListener != null) {
-                    mListener.clickAngleInfo(false,135, 1);
-                }
-            }
-        });
-
-        isWestSouth = false;
-        btnWestSouth = findViewById(R.id.btn_south_west);
-        btnWestSouth.setOnClickListener(view -> {
-            if (isCenter) {
-                if (!isWestSouth) {
-                    isWestSouth = true;
-                    btnWestSouth.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-
-                    isSouth = false;
-                    btnSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isNorth = false;
-                    btnNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWest = false;
-                    btnWest.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEast = false;
-                    btnEast.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastNorth = false;
-                    btnEastNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isEastSouth = false;
-                    btnEastSouth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                    isWestNorth = false;
-                    btnWestNorth.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(true,225, 1);
-                    }
-                } else {
-                    isWestSouth = false;
-                    btnWestSouth.setImageResource(R.drawable.ic_left_down);
-                    if (mListener != null) {
-                        mListener.clickAngleInfo(false,225, 0);
-                    }
-                }
-            } else {
-                if (mListener != null) {
-                    mListener.clickAngleInfo(false,225, 1);
-                }
-            }
-        });
+        }
     }
 
     public void setListener(ButtonViewClickListener mListener) {

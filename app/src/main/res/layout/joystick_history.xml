@@ -1,67 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="300dp"
-    android:layout_height="500dp"
-    android:minWidth="300dp"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
     android:background="@drawable/border_window"
-    android:orientation="vertical">
-
-    <TextView
-        android:id="@+id/joystick_his_tips"
-        android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:gravity="center_horizontal|center_vertical"
-        android:textSize="18sp"
-        android:text="@string/joystick_history_tips"/>
-
-    <SearchView
-        android:id="@+id/joystick_his_searchView"
-        android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:layout_marginTop="0dp"
-        android:layout_marginEnd="40dp"
-        android:iconifiedByDefault="true"
-        app:showAsAction="collapseActionView|ifRoom"
-        android:queryHint="@string/app_search_tips" />
-
-    <ImageButton
-        android:id="@+id/joystick_his_close"
-        android:layout_width="@dimen/joystick_btn_width"
-        android:layout_height="@dimen/joystick_btn_height"
-        android:layout_gravity="top|end"
-        android:layout_marginEnd="3dp"
-        android:layout_marginTop="5dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@null"
-        android:src="@drawable/ic_close"
-        android:theme="@style/RippleWhite" />
+    android:elevation="8dp"
+    android:padding="1dp">
 
     <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="430dp"
-        android:layout_marginTop="35dp"
-        android:layout_marginBottom="10dp"
-        android:layout_gravity="center"
-        android:gravity="center_vertical"
-        android:orientation="vertical">
+        android:layout_width="304dp"
+        android:layout_height="492dp"
+        android:orientation="vertical"
+        tools:ignore="UselessParent">
 
-        <TextView
-            android:id="@+id/joystick_his_record_no_textview"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/history_idle"
-            android:textSize="17sp"
-            android:padding="10dp"
-            android:textAlignment="center"
-            android:layout_gravity="center"/>
+            android:layout_height="46dp"
+            android:background="@color/surface_subtle">
 
-        <ListView
-            android:id="@+id/joystick_his_record_list_view"
+            <TextView
+                android:id="@+id/joystick_his_tips"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginStart="42dp"
+                android:layout_marginEnd="42dp"
+                android:gravity="center"
+                android:text="@string/joystick_history_tips"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <SearchView
+                android:id="@+id/joystick_his_searchView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="42dp"
+                android:iconifiedByDefault="true"
+                android:queryHint="@string/app_search_tips"
+                app:showAsAction="collapseActionView|ifRoom" />
+
+            <ImageButton
+                android:id="@+id/joystick_his_close"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_gravity="center_vertical|end"
+                android:layout_marginEnd="6dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@null"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close"
+                android:theme="@style/RippleWhite"
+                app:tint="@color/icon_normal" />
+        </FrameLayout>
+
+        <View
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone">
-        </ListView>
+            android:layout_height="1dp"
+            android:background="@color/divider_line" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:id="@+id/joystick_his_record_no_textview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:padding="16dp"
+                android:text="@string/history_idle"
+                android:textAlignment="center"
+                android:textColor="@color/text_secondary"
+                android:textSize="15sp" />
+
+            <ListView
+                android:id="@+id/joystick_his_record_list_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@color/divider_line"
+                android:dividerHeight="1dp"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

@@ -4,32 +4,40 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.Button;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.ActionBar;
-import androidx.appcompat.app.AlertDialog;
 
 import com.amap.api.maps.AMap;
 import com.amap.api.maps.CameraUpdateFactory;
 import com.amap.api.maps.MapView;
+import com.amap.api.maps.model.BitmapDescriptor;
+import com.amap.api.maps.model.BitmapDescriptorFactory;
 import com.amap.api.maps.model.LatLng;
 import com.amap.api.maps.model.Marker;
 import com.amap.api.maps.model.MarkerOptions;
 import com.amap.api.maps.model.Polyline;
 import com.amap.api.maps.model.PolylineOptions;
 import com.elvishew.xlog.XLog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.sunyun.anygo.database.DataBaseRoute;
 import com.sunyun.anygo.service.ServiceGo;
-import com.sunyun.anygo.utils.GpxUtils;
 import com.sunyun.anygo.utils.GoUtils;
+import com.sunyun.anygo.utils.GpxUtils;
 import com.sunyun.anygo.utils.MapUtils;
 import com.sunyun.anygo.utils.PreconditionChecker;
 
@@ -41,8 +49,8 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Locale;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 路线编辑器：地图点选航点 → 保存/载入/GPX 导入导出 → 启动沿路线连续移动模拟。
@@ -79,6 +87,7 @@ public class RouteEditorActivity extends BaseActivity {
         mMapView = findViewById(R.id.route_map);
         mMapView.onCreate(savedInstanceState);
         mAMap = mMapView.getMap();
+        mAMap.getUiSettings().setZoomControlsEnabled(false);
         mAMap.setOnMapClickListener(this::addPoint);
 
         mRouteDB = new DataBaseRoute(getApplicationContext()).getWritableDatabase();
@@ -90,6 +99,8 @@ public class RouteEditorActivity extends BaseActivity {
         findViewById(R.id.btn_route_import).setOnClickListener(v -> pickGpx());
         findViewById(R.id.btn_route_export).setOnClickListener(v -> exportGpx());
         findViewById(R.id.btn_route_start).setOnClickListener(v -> startRoute());
+        findViewById(R.id.route_zoom_in).setOnClickListener(v -> mAMap.animateCamera(CameraUpdateFactory.zoomIn()));
+        findViewById(R.id.route_zoom_out).setOnClickListener(v -> mAMap.animateCamera(CameraUpdateFactory.zoomOut()));
     }
 
     @Override
@@ -150,21 +161,107 @@ public class RouteEditorActivity extends BaseActivity {
             mPolyline = null;
         }
 
-        if (!mPoints.isEmpty()) {
+        int total = mPoints.size();
+        if (total > 0) {
             PolylineOptions po = new PolylineOptions();
-            for (double[] pt : mPoints) {
+            for (int i = 0; i < total; i++) {
+                double[] pt = mPoints.get(i);
                 LatLng ll = new LatLng(pt[1], pt[0]);
-                mWayMarkers.add(mAMap.addMarker(new MarkerOptions().position(ll)
-                        .icon(com.amap.api.maps.model.BitmapDescriptorFactory
-                                .defaultMarker(com.amap.api.maps.model.BitmapDescriptorFactory.HUE_BLUE))));
+                mWayMarkers.add(mAMap.addMarker(new MarkerOptions()
+                        .position(ll)
+                        .anchor(0.5f, 0.5f)
+                        .icon(createWaypointDescriptor(i, total))));
                 po.add(ll);
             }
-            if (mPoints.size() >= 2) {
-                mPolyline = mAMap.addPolyline(po.width(6f).color(0xFF2196F3));
+            if (total >= 2) {
+                mPolyline = mAMap.addPolyline(po.width(10f).color(0xFF1A73E8));
             }
         }
 
-        mCountText.setText(getResources().getString(R.string.route_points_fmt, mPoints.size()));
+        if (total == 0) {
+            mCountText.setText(R.string.route_points_zero);
+        } else if (total == 1) {
+            mCountText.setText(getResources().getString(R.string.route_points_fmt, 1));
+        } else {
+            mCountText.setText(getResources().getString(
+                    R.string.route_points_dist_fmt, total, formatDistance(calcTotalDistanceMeters())));
+        }
+    }
+
+    /** 绘制圆形编号航点徽标：起点绿「起」、终点红「终」、途经点蓝「序号」 */
+    private BitmapDescriptor createWaypointDescriptor(int index, int total) {
+        float density = getResources().getDisplayMetrics().density;
+        int sizePx = Math.round(28 * density);
+        Bitmap bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+
+        float cx = sizePx / 2f;
+        float cy = sizePx / 2f;
+        float radius = sizePx / 2f - 2f * density;
+
+        int fillColor;
+        String label;
+        if (index == 0) {
+            fillColor = 0xFF16A34A;
+            label = getString(R.string.route_start_tag);
+        } else if (index == total - 1) {
+            fillColor = 0xFFDC2626;
+            label = getString(R.string.route_end_tag);
+        } else {
+            fillColor = 0xFF1A73E8;
+            label = String.valueOf(index + 1);
+        }
+
+        Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        shadowPaint.setColor(0x330F172A);
+        canvas.drawCircle(cx, cy + density, radius + density * 0.5f, shadowPaint);
+
+        Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fillPaint.setColor(fillColor);
+        canvas.drawCircle(cx, cy, radius, fillPaint);
+
+        Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        strokePaint.setStyle(Paint.Style.STROKE);
+        strokePaint.setStrokeWidth(2f * density);
+        strokePaint.setColor(Color.WHITE);
+        canvas.drawCircle(cx, cy, radius, strokePaint);
+
+        Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(Color.WHITE);
+        textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setTextSize((label.length() > 2 ? 9.5f : 11.5f) * density);
+        Paint.FontMetrics fm = textPaint.getFontMetrics();
+        float textY = cy - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(label, cx, textY, textPaint);
+
+        return BitmapDescriptorFactory.fromBitmap(bmp);
+    }
+
+    private double calcTotalDistanceMeters() {
+        double sum = 0.0;
+        for (int i = 0; i + 1 < mPoints.size(); i++) {
+            double[] a = mPoints.get(i);
+            double[] b = mPoints.get(i + 1);
+            sum += distanceMeters(a[1], a[0], b[1], b[0]);
+        }
+        return sum;
+    }
+
+    private static double distanceMeters(double lat1, double lng1, double lat2, double lng2) {
+        final double R = 6371000.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return 2 * R * Math.asin(Math.sqrt(h));
+    }
+
+    private static String formatDistance(double meters) {
+        if (meters < 1000.0) {
+            return String.format(Locale.US, "%.0f 米", meters);
+        }
+        return String.format(Locale.US, "%.2f 公里", meters / 1000.0);
     }
 
     /* ============================== 保存 / 载入 ============================== */
@@ -175,14 +272,24 @@ public class RouteEditorActivity extends BaseActivity {
             return;
         }
 
-        android.widget.EditText input = new android.widget.EditText(this);
-        input.setHint(R.string.route_name_hint);
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20 * density);
+        int padTop = Math.round(8 * density);
 
-        new AlertDialog.Builder(this)
+        TextInputLayout til = new TextInputLayout(this, null,
+                com.google.android.material.R.style.Widget_MaterialComponents_TextInputLayout_OutlinedBox);
+        til.setHint(getString(R.string.route_name_hint));
+        til.setBoxCornerRadii(12 * density, 12 * density, 12 * density, 12 * density);
+        til.setPadding(padH, padTop, padH, 0);
+
+        TextInputEditText input = new TextInputEditText(til.getContext());
+        til.addView(input);
+
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.route_save)
-                .setView(input)
+                .setView(til)
                 .setPositiveButton(R.string.route_save, (d, w) -> {
-                    String name = input.getText().toString().trim();
+                    String name = input.getText() == null ? "" : input.getText().toString().trim();
                     if (name.isEmpty()) {
                         name = String.format(Locale.US, "路线-%tF %<tT", System.currentTimeMillis());
                     }
@@ -223,7 +330,7 @@ public class RouteEditorActivity extends BaseActivity {
             return;
         }
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.route_load)
                 .setItems(names.toArray(new String[0]), (d, w) -> {
                     mPoints.clear();
@@ -241,7 +348,7 @@ public class RouteEditorActivity extends BaseActivity {
     }
 
     private void showDeleteDialog(List<String> names, List<long[]> ids) {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.route_manage_delete)
                 .setItems(names.toArray(new String[0]), (d, w) -> {
                     DataBaseRoute.deleteRoute(mRouteDB, ids.get(w)[0]);
