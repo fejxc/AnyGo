@@ -477,11 +477,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 checkUpdateVersion(true);
             } else if (id == R.id.nav_feedback) {
                 // 问题反馈：跳转本仓库 Issues
-                Uri issueUri = Uri.parse("https://github.com/fejxc/GoGoGo/issues");
+                Uri issueUri = Uri.parse("https://github.com/fejxc/AnyGo/issues");
                 startActivity(new Intent(Intent.ACTION_VIEW, issueUri));
             } else if (id == R.id.nav_contact) {
                 // 联系作者：跳转本仓库主页
-                Uri contactUri = Uri.parse("https://github.com/fejxc/GoGoGo");
+                Uri contactUri = Uri.parse("https://github.com/fejxc/AnyGo");
                 startActivity(new Intent(Intent.ACTION_VIEW, contactUri));
             }
 
@@ -1516,7 +1516,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void checkUpdateVersion(boolean result) {
-        String mapApiUrl = "https://api.github.com/repos/fejxc/GoGoGo/releases/latest";
+        String mapApiUrl = "https://api.github.com/repos/fejxc/AnyGo/releases/latest";
 
         okhttp3.Request request = new okhttp3.Request.Builder().url(mapApiUrl).get().build();
         final Call call = mOkHttpClient.newCall(request);
