@@ -664,8 +664,10 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                     isFirstLoc = false;
                     // 这里记录高德地图返回的位置（GCJ-02）
                     mMarkLatLngMap = new LatLng(mCurrentLat, mCurrentLon);
+                    // 首帧直接 moveCamera：进主界面时视野一步到位，无变焦位移感
+                    //（animateCamera 会产生“地图滑向定位点”的转场感知）
                     CameraUpdate update = CameraUpdateFactory.newCameraPosition(new CameraPosition(mMarkLatLngMap, 18.0f, 0, 0));
-                    mAMap.animateCamera(update);
+                    mAMap.moveCamera(update);
 
                     XLog.i("First AMap LatLng: " + mMarkLatLngMap);
                 }
