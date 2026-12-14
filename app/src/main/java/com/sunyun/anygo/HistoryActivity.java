@@ -28,6 +28,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.sunyun.anygo.database.AnyGoDatabase;
 import com.sunyun.anygo.database.DataBaseHistoryLocation;
 import com.sunyun.anygo.utils.GoUtils;
 import com.sunyun.anygo.utils.MapUtils;
@@ -96,9 +97,7 @@ public class HistoryActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
-        if (mHistoryLocationDB != null) {
-            mHistoryLocationDB.close();
-        }
+        // 数据库为进程内单例（AnyGoDatabase），Activity 销毁不得 close
         super.onDestroy();
     }
 
@@ -136,8 +135,8 @@ public class HistoryActivity extends BaseActivity {
 
     private void initLocationDataBase() {
         try {
-            DataBaseHistoryLocation hisLocDBHelper = new DataBaseHistoryLocation(getApplicationContext());
-            mHistoryLocationDB = hisLocDBHelper.getWritableDatabase();
+            // 单库 anygo.db（进程内共享实例，勿 close）
+            mHistoryLocationDB = AnyGoDatabase.get(getApplicationContext());
         } catch (Exception e) {
             Log.e("HistoryActivity", "ERROR - initLocationDataBase");
         }

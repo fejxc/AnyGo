@@ -4,12 +4,16 @@ import android.content.SharedPreferences;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class LastPositionStoreTest {
 
@@ -46,6 +50,80 @@ public class LastPositionStoreTest {
         LastPositionStore.save(prefs, 121.4737, 31.2304, 10.0);
 
         assertArrayEquals(new double[]{121.4737, 31.2304, 10.0}, LastPositionStore.load(prefs), 0.0);
+    }
+
+    /* ============================== 路线状态持久化 ============================== */
+
+    @Test
+    public void route_isInactive_byDefault() {
+        assertFalse(LastPositionStore.isRouteActive(new FakePreferences()));
+    }
+
+    @Test
+    public void route_saveThenLoad_roundTripsExactPoints() {
+        FakePreferences prefs = new FakePreferences();
+        ArrayList<double[]> points = new ArrayList<>();
+        points.add(new double[]{116.39742800000001, 39.909230000000003});
+        points.add(new double[]{116.40, 39.91});
+        points.add(new double[]{116.41, 39.92});
+
+        LastPositionStore.saveRoute(prefs, points, 1, 3.6, true);
+
+        assertTrue(LastPositionStore.isRouteActive(prefs));
+        assertArrayEquals(new double[]{116.39742800000001, 39.909230000000003, 116.40, 39.91, 116.41, 39.92},
+                LastPositionStore.loadRoutePoints(prefs), 0.0);
+        assertEquals(1, LastPositionStore.loadRouteSeg(prefs));
+        assertEquals(3.6, LastPositionStore.loadRouteSpeed(prefs), 1e-6);
+    }
+
+    @Test
+    public void route_saveClearsWhenPointsEmpty() {
+        FakePreferences prefs = new FakePreferences();
+        LastPositionStore.saveRoute(prefs, null, 0, 1.2, true);
+
+        assertFalse(LastPositionStore.isRouteActive(prefs));
+        assertNull(LastPositionStore.loadRoutePoints(prefs));
+    }
+
+    @Test
+    public void route_saveInactive_keepsPointsButFlagOff() {
+        FakePreferences prefs = new FakePreferences();
+        ArrayList<double[]> points = new ArrayList<>();
+        points.add(new double[]{116.4, 39.9});
+        points.add(new double[]{116.5, 40.0});
+        LastPositionStore.saveRoute(prefs, points, 0, 1.2, false);
+
+        assertFalse(LastPositionStore.isRouteActive(prefs));
+    }
+
+    @Test
+    public void route_loadPoints_returnsNullOnCorruptData() {
+        FakePreferences prefs = new FakePreferences();
+        ArrayList<double[]> points = new ArrayList<>();
+        points.add(new double[]{116.4, 39.9});
+        points.add(new double[]{116.5, 40.0});
+        LastPositionStore.saveRoute(prefs, points, 0, 1.2, true);
+        // 破坏存储：奇数个逗号分隔项
+        prefs.mValues.put(LastPositionStore.KEY_ROUTE_POINTS, "1,2,3");
+
+        assertNull(LastPositionStore.loadRoutePoints(prefs));
+    }
+
+    @Test
+    public void route_loadSpeed_guardsNonPositive() {
+        FakePreferences prefs = new FakePreferences();
+        LastPositionStore.saveRoute(prefs, null, 0, 0, false);
+        prefs.mValues.put(LastPositionStore.KEY_ROUTE_SPEED, -1.0f);
+
+        assertEquals(1.2, LastPositionStore.loadRouteSpeed(prefs), 0.0);
+    }
+
+    @Test
+    public void route_loadSeg_guardsNegative() {
+        FakePreferences prefs = new FakePreferences();
+        prefs.mValues.put(LastPositionStore.KEY_ROUTE_SEG, -3);
+
+        assertEquals(0, LastPositionStore.loadRouteSeg(prefs));
     }
 
     /** 最小内存实现：只支撑 LastPositionStore 用到的 contains/getLong/putLong */
