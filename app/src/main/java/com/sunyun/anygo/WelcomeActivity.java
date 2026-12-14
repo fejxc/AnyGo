@@ -149,8 +149,9 @@ public class WelcomeActivity extends AppCompatActivity {
     private void goToMain() {
         Intent intent = new Intent(WelcomeActivity.this, MainActivity.class);
         startActivity(intent);
-        // 不加转场动画：欢迎页布局与主界面窗口背景同为纯色，淡入淡出反而有“一闪而过”的割裂感；
-        // 系统默认过渡即无感知切换
+        // 显式禁用 Activity 转场动画（0,0）：系统默认的缩放/淡入仍会被感知为"闪一下"，
+        // 欢迎页与主界面窗口背景同为纯色 surface_subtle，硬切即无感知
+        overridePendingTransition(0, 0);
         finish();
     }
 

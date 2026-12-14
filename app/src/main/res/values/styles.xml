@@ -23,6 +23,25 @@
         <item name="windowNoTitle">true</item>
         <item name="android:statusBarColor">@color/surface_subtle</item>
         <item name="android:windowLightStatusBar">true</item>
+        <!-- 主题层禁用窗口进出动画：进主界面不允许有任何缩放/淡入感知（双保险，
+             与 WelcomeActivity 的 overridePendingTransition(0,0) 互为兑底） -->
+        <item name="android:windowAnimationStyle">@style/NoWindowAnimation</item>
+    </style>
+
+    <!-- 空 windowAnimationStyle：Activity 进出无动画硬切 -->
+    <style name="NoWindowAnimation" parent="android:Animation">
+        <item name="android:activityOpenEnterAnimation">@null</item>
+        <item name="android:activityOpenExitAnimation">@null</item>
+        <item name="android:activityCloseEnterAnimation">@null</item>
+        <item name="android:activityCloseExitAnimation">@null</item>
+        <item name="android:taskOpenEnterAnimation">@null</item>
+        <item name="android:taskOpenExitAnimation">@null</item>
+        <item name="android:taskCloseEnterAnimation">@null</item>
+        <item name="android:taskCloseExitAnimation">@null</item>
+        <item name="android:taskToFrontEnterAnimation">@null</item>
+        <item name="android:taskToFrontExitAnimation">@null</item>
+        <item name="android:taskToBackEnterAnimation">@null</item>
+        <item name="android:taskToBackExitAnimation">@null</item>
     </style>
 
     <style name="AppTheme.Welcome" parent="AppTheme.NoActionBar">
