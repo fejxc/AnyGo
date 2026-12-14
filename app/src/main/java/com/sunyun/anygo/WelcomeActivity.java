@@ -149,8 +149,8 @@ public class WelcomeActivity extends AppCompatActivity {
     private void goToMain() {
         Intent intent = new Intent(WelcomeActivity.this, MainActivity.class);
         startActivity(intent);
-        // 欢迎图淡出、地图淡入：首次与后续启动过渡体验完全一致
-        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+        // 不加转场动画：欢迎页布局与主界面窗口背景同为纯色，淡入淡出反而有“一闪而过”的割裂感；
+        // 系统默认过渡即无感知切换
         finish();
     }
 
