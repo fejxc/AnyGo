@@ -34,7 +34,6 @@ import com.elvishew.xlog.XLog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
-import com.sunyun.anygo.database.AnyGoDatabase;
 import com.sunyun.anygo.database.DataBaseRoute;
 import com.sunyun.anygo.service.ServiceGo;
 import com.sunyun.anygo.utils.GoUtils;
@@ -91,7 +90,7 @@ public class RouteEditorActivity extends BaseActivity {
         mAMap.getUiSettings().setZoomControlsEnabled(false);
         mAMap.setOnMapClickListener(this::addPoint);
 
-        mRouteDB = AnyGoDatabase.get(getApplicationContext());
+        mRouteDB = new DataBaseRoute(getApplicationContext()).getWritableDatabase();
 
         findViewById(R.id.btn_route_undo).setOnClickListener(v -> undoPoint());
         findViewById(R.id.btn_route_clear).setOnClickListener(v -> clearPoints());
@@ -118,7 +117,7 @@ public class RouteEditorActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
-        // 数据库为进程内单例（AnyGoDatabase），Activity 销毁不得 close
+        mRouteDB.close();
         mMapView.onDestroy();
         super.onDestroy();
     }

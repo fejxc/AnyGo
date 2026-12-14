@@ -6,9 +6,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextPaint;
@@ -37,13 +35,6 @@ public class WelcomeActivity extends AppCompatActivity {
     private static final String KEY_ACCEPT_PRIVACY = "KEY_ACCEPT_PRIVACY";
     private static final String KEY_SKIP_WELCOME = "KEY_SKIP_WELCOME";     // 已完成首次协议流程，后续直接进应用
 
-    /* Android 12+ 系统启动屏的退出动画约在冷启动后 1s 内播放，期间 startActivity 的
-     * 自定义转场会被系统吞掉。首次启动时先 hold 住：onWindowFocusChanged 后再放行 */
-    private static final long SPLASH_WAIT_TIMEOUT_MS = 600;   // 最多等 600ms，避免启动屏早已结束时白白延时
-    private long mCreatedAtElapsed = 0;
-    private volatile boolean mWindowFocused = false;
-    private boolean mPendingGoMain = false;
-
     private static boolean isPermission = false;
     private static final int SDK_PERMISSION_REQUEST = 127;
     private static final ArrayList<String> ReqPermissions = new ArrayList<>();
@@ -55,7 +46,6 @@ public class WelcomeActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        mCreatedAtElapsed = SystemClock.elapsedRealtime();
 
         // 生成默认参数的值（一定要尽可能早的调用，因为后续有些界面可能需要使用参数）
         PreferenceManager.setDefaultValues(this, R.xml.preferences_main, false);
@@ -75,25 +65,6 @@ public class WelcomeActivity extends AppCompatActivity {
         startBtn.setOnClickListener(v -> startMainActivity());
 
         checkAgreementAndPrivacy();
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && !mWindowFocused) {
-            mWindowFocused = true;
-            // 冷启动路径（goToMain 在 onCreate 里被提前调用）：等启动屏退出动画播完再切，
-            // 否则系统会把主界面窗口的启动一并叠进启动屏动画里，产生图标滑出感
-            if (mPendingGoMain) {
-                long waited = SystemClock.elapsedRealtime() - mCreatedAtElapsed;
-                long delay = SPLASH_WAIT_TIMEOUT_MS - waited;
-                if (delay > 0) {
-                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::doGoToMain, delay);
-                } else {
-                    doGoToMain();
-                }
-            }
-        }
     }
 
     @Override
@@ -175,21 +146,11 @@ public class WelcomeActivity extends AppCompatActivity {
         }
     }
 
-    /** 跳转主界面的统一入口：点击"进入应用"或已跳过欢迎页时的冷启动路径 */
     private void goToMain() {
-        // 冷启动（onCreate 直接调用且窗口未聚焦）：延后到启动屏退出动画结束再切，避免滑动转场
-        if (!mWindowFocused) {
-            mPendingGoMain = true;
-            return;
-        }
-        doGoToMain();
-    }
-
-    /** 实际启动主界面：显式禁用转场动画（0,0）硬切；主界面窗口背景同为纯色，切换无感知 */
-    private void doGoToMain() {
         Intent intent = new Intent(WelcomeActivity.this, MainActivity.class);
         startActivity(intent);
-        overridePendingTransition(0, 0);
+        // 欢迎图淡出、地图淡入：首次与后续启动过渡体验完全一致
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
         finish();
     }
 

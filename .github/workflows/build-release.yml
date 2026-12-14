@@ -54,7 +54,7 @@ jobs:
       - name: Build APK
         run: bash ./gradlew assembleRelease --no-daemon
 
-      # APK 由 local.properties 注入的私有 keystore 签名（见 Restore signing keystore 步骤）
+      # APK 已由仓库内 keystore/GoGoGo.jks 签名（gradle signingConfigs.release）
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

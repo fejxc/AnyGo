@@ -25,7 +25,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.elvishew.xlog.XLog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.sunyun.anygo.database.AnyGoDatabase;
 import com.sunyun.anygo.database.DataBaseFavorite;
 import com.sunyun.anygo.utils.GoUtils;
 
@@ -112,7 +111,9 @@ public class FavoritesActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
-        // 数据库为进程内单例（AnyGoDatabase），Activity 销毁不得 close
+        if (mFavDB != null) {
+            mFavDB.close();
+        }
         super.onDestroy();
     }
 
@@ -228,8 +229,8 @@ public class FavoritesActivity extends BaseActivity {
     }
 
     private void initDataBase() {
-        // 单库 anygo.db（进程内共享实例，勿 close）
-        mFavDB = AnyGoDatabase.get(getApplicationContext());
+        DataBaseFavorite dbHelper = new DataBaseFavorite(getApplicationContext());
+        mFavDB = dbHelper.getWritableDatabase();
     }
 
     private void fetchAll() {

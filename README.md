@@ -6,12 +6,12 @@
 
 **一款基于 Android Mock Location API + 高德地图 SDK 的开源位置模拟工具**
 
-[![Build](https://img.shields.io/github/actions/workflow/status/fejxc/AnyGo/build-check.yml?branch=master&label=CI)](https://github.com/fejxc/AnyGo/actions)
-[![Release](https://img.shields.io/github/v/release/fejxc/AnyGo?label=版本)](https://github.com/fejxc/AnyGo/releases)
-[![License](https://img.shields.io/github/license/fejxc/AnyGo?label=许可)](LICENSE)
+[![Build](https://img.shields.io/github/actions/workflow/status/fejxc/GoGoGo/build-check.yml?branch=master&label=CI)](https://github.com/fejxc/GoGoGo/actions)
+[![Release](https://img.shields.io/github/v/release/fejxc/GoGoGo?label=版本)](https://github.com/fejxc/GoGoGo/releases)
+[![License](https://img.shields.io/github/license/fejxc/GoGoGo?label=许可)](LICENSE)
 [![MinSdk](https://img.shields.io/badge/Android-8.1%2B-3DDC84)](https://developer.android.com)
 
-下载最新版本 → [Releases](https://github.com/fejxc/AnyGo/releases/latest) · 问题反馈 → [Issues](https://github.com/fejxc/AnyGo/issues)
+下载最新版本 → [Releases](https://github.com/fejxc/GoGoGo/releases/latest) · 问题反馈 → [Issues](https://github.com/fejxc/GoGoGo/issues)
 
 </div>
 
@@ -57,7 +57,7 @@ AnyGo 支持地图选点、地址搜索、坐标输入、路线模拟与悬浮�
 
 ## 🚀 快速开始
 
-1. 从 [Releases](https://github.com/fejxc/AnyGo/releases/latest) 下载 APK（arm64-v8a）并安装
+1. 从 [Releases](https://github.com/fejxc/GoGoGo/releases/latest) 下载 APK（arm64-v8a）并安装
 2. 系统 **设置 → 开发者选项 → 模拟位置信息应用**，选择 AnyGo
 3. 打开 App，选点 / 搜索目标位置，按 ▶ 开始模拟
 
@@ -124,7 +124,7 @@ KEY_PASSWORD=<key 密码>
 
 ## 🤝 参与贡献
 
-欢迎通过 [Issues](https://github.com/fejxc/AnyGo/issues) 反馈问题或提交 Pull Request：
+欢迎通过 [Issues](https://github.com/fejxc/GoGoGo/issues) 反馈问题或提交 Pull Request：
 
 1. Fork 本仓库并创建特性分支
 2. 提交遵循 `feat(scope): 描述` 的提交信息

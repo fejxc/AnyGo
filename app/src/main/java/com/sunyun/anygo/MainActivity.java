@@ -95,7 +95,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.sunyun.anygo.service.ServiceGo;
-import com.sunyun.anygo.database.AnyGoDatabase;
 import com.sunyun.anygo.database.DataBaseFavorite;
 import com.sunyun.anygo.database.DataBaseHistoryLocation;
 import com.sunyun.anygo.database.DataBaseHistorySearch;
@@ -166,8 +165,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private SQLiteDatabase mLocationHistoryDB;
     private SQLiteDatabase mSearchHistoryDB;
     private SQLiteDatabase mFavoritesDB;
-    /* 搜索历史/搜索结果按 key 唯一：行对象缓存供列表点击直接使用，避免依赖视图文本回读 */
-    private final java.util.Map<String, SearchHistoryRow> mSearchRowCache = new java.util.HashMap<>();
     /*============================== SearchView 相关 ==============================*/
     private SearchView searchView;
     private ListView mSearchList;
@@ -311,7 +308,10 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mAMap.setMyLocationEnabled(false);
         mMapView.onDestroy();
 
-        // 数据库为进程内单例（AnyGoDatabase），Activity 销毁不得 close
+        //close db
+        mLocationHistoryDB.close();
+        mSearchHistoryDB.close();
+        mFavoritesDB.close();
 
         super.onDestroy();
     }
@@ -338,7 +338,28 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             public boolean onMenuItemActionExpand(MenuItem item) {
                 mSearchLayout.setVisibility(View.INVISIBLE);
                 //展示搜索历史
-                refreshSearchHistory();
+                List<Map<String, Object>> data = getSearchHistory();
+
+                if (!data.isEmpty()) {
+                    SimpleAdapter simAdapt = new SimpleAdapter(
+                            MainActivity.this,
+                            data,
+                            R.layout.search_item,
+                            new String[] {DataBaseHistorySearch.DB_COLUMN_KEY,
+                                    DataBaseHistorySearch.DB_COLUMN_DESCRIPTION,
+                                    DataBaseHistorySearch.DB_COLUMN_TIMESTAMP,
+                                    DataBaseHistorySearch.DB_COLUMN_IS_LOCATION,
+                                    DataBaseHistorySearch.DB_COLUMN_LONGITUDE_CUSTOM,
+                                    DataBaseHistorySearch.DB_COLUMN_LATITUDE_CUSTOM},
+                            new int[] {R.id.search_key,
+                                    R.id.search_description,
+                                    R.id.search_timestamp,
+                                    R.id.search_isLoc,
+                                    R.id.search_longitude,
+                                    R.id.search_latitude});
+                    mSearchHistoryList.setAdapter(simAdapt);
+                    mHistoryLayout.setVisibility(View.VISIBLE);
+                }
 
                 return true;  // Return true to expand action view
             }
@@ -477,11 +498,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 checkUpdateVersion(true);
             } else if (id == R.id.nav_feedback) {
                 // 问题反馈：跳转本仓库 Issues
-                Uri issueUri = Uri.parse("https://github.com/fejxc/AnyGo/issues");
+                Uri issueUri = Uri.parse("https://github.com/fejxc/GoGoGo/issues");
                 startActivity(new Intent(Intent.ACTION_VIEW, issueUri));
             } else if (id == R.id.nav_contact) {
                 // 联系作者：跳转本仓库主页
-                Uri contactUri = Uri.parse("https://github.com/fejxc/AnyGo");
+                Uri contactUri = Uri.parse("https://github.com/fejxc/GoGoGo");
                 startActivity(new Intent(Intent.ACTION_VIEW, contactUri));
             }
 
@@ -664,10 +685,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                     isFirstLoc = false;
                     // 这里记录高德地图返回的位置（GCJ-02）
                     mMarkLatLngMap = new LatLng(mCurrentLat, mCurrentLon);
-                    // 首帧直接 moveCamera：进主界面时视野一步到位，无变焦位移感
-                    //（animateCamera 会产生“地图滑向定位点”的转场感知）
                     CameraUpdate update = CameraUpdateFactory.newCameraPosition(new CameraPosition(mMarkLatLngMap, 18.0f, 0, 0));
-                    mAMap.moveCamera(update);
+                    mAMap.animateCamera(update);
 
                     XLog.i("First AMap LatLng: " + mMarkLatLngMap);
                 }
@@ -1134,50 +1153,32 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     /*============================== 历史记录 相关 ==============================*/
     private void initStoreHistory() {
         try {
-            // 单库 anygo.db（旧版四个独立 .db 首次启动自动迁移，见 AnyGoDatabase）
-            mLocationHistoryDB = AnyGoDatabase.get(getApplicationContext());
-            mSearchHistoryDB = mLocationHistoryDB;
-            mFavoritesDB = mLocationHistoryDB;
+            // 定位历史
+            DataBaseHistoryLocation dbLocation = new DataBaseHistoryLocation(getApplicationContext());
+            mLocationHistoryDB = dbLocation.getWritableDatabase();
+            // 搜索历史
+            DataBaseHistorySearch dbHistory = new DataBaseHistorySearch(getApplicationContext());
+            mSearchHistoryDB = dbHistory.getWritableDatabase();
+            // 位置收藏
+            DataBaseFavorite dbFavorite = new DataBaseFavorite(getApplicationContext());
+            mFavoritesDB = dbFavorite.getWritableDatabase();
         } catch (Exception e) {
             XLog.e("ERROR: sqlite init error");
-        }
-    }
-
-    /** 搜索历史行数据：列表项与点击处理共用，不再从视图控件回读 */
-    private static final class SearchHistoryRow {
-        final String key;
-        final String description;
-        final int type;       // 0=搜索关键字 1=搜索结果
-        final String lngCustom;   // GCJ-02（地图显示坐标）
-        final String latCustom;
-        final String lngWgs;      // WGS-84（模拟注入坐标，结果类型才有）
-        final String latWgs;
-
-        SearchHistoryRow(String key, String description, int type,
-                         String lngCustom, String latCustom, String lngWgs, String latWgs) {
-            this.key = key;
-            this.description = description;
-            this.type = type;
-            this.lngCustom = lngCustom;
-            this.latCustom = latCustom;
-            this.lngWgs = lngWgs;
-            this.latWgs = latWgs;
         }
     }
 
     //获取查询历史
     private List<Map<String, Object>> getSearchHistory() {
         List<Map<String, Object>> data = new ArrayList<>();
-        mSearchRowCache.clear();
 
-        try (Cursor cursor = mSearchHistoryDB.query(DataBaseHistorySearch.TABLE_NAME, null,
-                DataBaseHistorySearch.DB_COLUMN_ID + " > ?", new String[] {"0"},
-                null, null, DataBaseHistorySearch.DB_COLUMN_TIMESTAMP + " DESC", null)) {
+        try {
+            Cursor cursor = mSearchHistoryDB.query(DataBaseHistorySearch.TABLE_NAME, null,
+                    DataBaseHistorySearch.DB_COLUMN_ID + " > ?", new String[] {"0"},
+                    null, null, DataBaseHistorySearch.DB_COLUMN_TIMESTAMP + " DESC", null);
 
             while (cursor.moveToNext()) {
-                String key = cursor.getString(1);
                 Map<String, Object> searchHistoryItem = new HashMap<>();
-                searchHistoryItem.put(DataBaseHistorySearch.DB_COLUMN_KEY, key);
+                searchHistoryItem.put(DataBaseHistorySearch.DB_COLUMN_KEY, cursor.getString(1));
                 searchHistoryItem.put(DataBaseHistorySearch.DB_COLUMN_DESCRIPTION, cursor.getString(2));
                 searchHistoryItem.put(DataBaseHistorySearch.DB_COLUMN_TIMESTAMP, "" + cursor.getInt(3));
                 searchHistoryItem.put(DataBaseHistorySearch.DB_COLUMN_IS_LOCATION, "" + cursor.getInt(4));
@@ -1185,19 +1186,13 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 searchHistoryItem.put(DataBaseHistorySearch.DB_COLUMN_LONGITUDE_CUSTOM, cursor.getString(5));
                 searchHistoryItem.put(DataBaseHistorySearch.DB_COLUMN_LATITUDE_CUSTOM, cursor.getString(6));
                 data.add(searchHistoryItem);
-                mSearchRowCache.put(key, new SearchHistoryRow(key, cursor.getString(2), cursor.getInt(4),
-                        cursor.getString(5), cursor.getString(6), cursor.getString(7), cursor.getString(8)));
             }
+            cursor.close();
         } catch (Exception e) {
             XLog.e("ERROR: getSearchHistory");
         }
 
         return data;
-    }
-
-    /** 按 key 取搜索历史行；缓存未命中（异常路径）时返回 null，调用方降级处理 */
-    private SearchHistoryRow getSearchRow(String key) {
-        return mSearchRowCache.get(key);
     }
 
     // 记录请求的位置信息
@@ -1299,50 +1294,21 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             showFavoriteDialog(name, address, Double.parseDouble(lng), Double.parseDouble(lat));
             return true;
         });
-        //搜索历史列表的点击监听（行数据取自缓存，不再从隐藏控件回读文本）
+        //搜索历史列表的点击监听
         mSearchHistoryList = findViewById(R.id.search_history_list_view);
         mSearchHistoryList.setOnItemClickListener((parent, view, position, id) -> {
             try {
+            String searchDescription = ((TextView) view.findViewById(R.id.search_description)).getText().toString();
             String searchKey = ((TextView) view.findViewById(R.id.search_key)).getText().toString();
-            SearchHistoryRow row = getSearchRow(searchKey);
-            if (row == null) {
-                GoUtils.DisplayToast(MainActivity.this, getResources().getString(R.string.history_delete_error));
-                return;
-            }
+            String searchIsLoc = ((TextView) view.findViewById(R.id.search_isLoc)).getText().toString();
 
-            //如果是定位搜索（结果条目）
-            if (row.type == DataBaseHistorySearch.DB_SEARCH_TYPE_RESULT) {
-                // 优先用 WGS 列（注入坐标语义），为空或非法时回退 CUSTOM 列（GCJ 显示坐标）；
-                // 兼容迁移/旧版本可能存在的空值或语义混杂记录
-                String lng = row.lngWgs;
-                String lat = row.latWgs;
-                boolean useWgs = !TextUtils.isEmpty(lng) && !TextUtils.isEmpty(lat);
-                double[] coordGcj;
-                if (useWgs) {
-                    try {
-                        // 隐藏键现为 WGS-84：转 GCJ-02 后标点显示
-                        double[] gcj = MapUtils.wgs2gcj02(Double.parseDouble(lng), Double.parseDouble(lat));
-                        coordGcj = gcj;
-                    } catch (NumberFormatException e) {
-                        useWgs = false;
-                        coordGcj = null;
-                    }
-                } else {
-                    coordGcj = null;
-                }
-                if (coordGcj == null && !TextUtils.isEmpty(row.lngCustom) && !TextUtils.isEmpty(row.latCustom)) {
-                    try {
-                        coordGcj = new double[]{Double.parseDouble(row.lngCustom), Double.parseDouble(row.latCustom)};
-                    } catch (NumberFormatException e) {
-                        coordGcj = null;
-                    }
-                }
-                if (coordGcj == null) {
-                    XLog.e("search history row has no valid coords: " + searchKey);
-                    GoUtils.DisplayToast(MainActivity.this, getResources().getString(R.string.history_error_location));
-                    return;
-                }
-                mMarkLatLngMap = new LatLng(coordGcj[1], coordGcj[0]);
+            //如果是定位搜索
+            if (searchIsLoc.equals("1")) {
+                String lng = ((TextView) view.findViewById(R.id.search_longitude)).getText().toString();
+                String lat = ((TextView) view.findViewById(R.id.search_latitude)).getText().toString();
+                // 隐藏键现为 WGS-84：转 GCJ-02 后标点显示
+                double[] gcj = MapUtils.wgs2gcj02(Double.parseDouble(lng), Double.parseDouble(lat));
+                mMarkLatLngMap = new LatLng(gcj[1], gcj[0]);
                 CameraUpdate cameraUpdate = CameraUpdateFactory.changeLatLng(mMarkLatLngMap);
                 mAMap.moveCamera(cameraUpdate);
 
@@ -1356,8 +1322,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 searchItem.collapseActionView();
                 //更新表（CUSTOM 列 = GCJ-02 地图显示坐标）
                 ContentValues contentValues = new ContentValues();
-                contentValues.put(DataBaseHistorySearch.DB_COLUMN_KEY, row.key);
-                contentValues.put(DataBaseHistorySearch.DB_COLUMN_DESCRIPTION, row.description);
+                contentValues.put(DataBaseHistorySearch.DB_COLUMN_KEY, searchKey);
+                contentValues.put(DataBaseHistorySearch.DB_COLUMN_DESCRIPTION, searchDescription);
                 contentValues.put(DataBaseHistorySearch.DB_COLUMN_IS_LOCATION, DataBaseHistorySearch.DB_SEARCH_TYPE_RESULT);
                 contentValues.put(DataBaseHistorySearch.DB_COLUMN_LONGITUDE_CUSTOM, String.valueOf(mMarkLatLngMap.longitude));
                 contentValues.put(DataBaseHistorySearch.DB_COLUMN_LATITUDE_CUSTOM, String.valueOf(mMarkLatLngMap.latitude));
@@ -1366,8 +1332,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 contentValues.put(DataBaseHistorySearch.DB_COLUMN_TIMESTAMP, System.currentTimeMillis() / 1000);
 
                 DataBaseHistorySearch.saveHistorySearch(mSearchHistoryDB, contentValues);
-            } else if (row.type == DataBaseHistorySearch.DB_SEARCH_TYPE_KEY) { //如果仅仅是搜索
-                searchView.setQuery(row.key, true);
+            } else if (searchIsLoc.equals("0")) { //如果仅仅是搜索
+                searchView.setQuery(searchKey, true);
             } else {
                 XLog.e(getResources().getString(R.string.app_error_param));
             }
@@ -1377,16 +1343,33 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             }
         });
         mSearchHistoryList.setOnItemLongClickListener((parent, view, position, id) -> {
-            String searchKey = ((TextView) view.findViewById(R.id.search_key)).getText().toString();
             new MaterialAlertDialogBuilder(MainActivity.this)
                     .setTitle("警告")
                     .setMessage("确定要删除该项搜索记录吗?")
                     .setPositiveButton("确定",(dialog, which) -> {
+                        String searchKey = ((TextView) view.findViewById(R.id.search_key)).getText().toString();
+
                         try {
                             mSearchHistoryDB.delete(DataBaseHistorySearch.TABLE_NAME, DataBaseHistorySearch.DB_COLUMN_KEY + " = ?", new String[] {searchKey});
                             //删除成功
                             //展示搜索历史
-                            refreshSearchHistory();
+                            List<Map<String, Object>> data = getSearchHistory();
+
+                            if (!data.isEmpty()) {
+                                SimpleAdapter simAdapt = new SimpleAdapter(
+                                        MainActivity.this,
+                                        data,
+                                        R.layout.search_item,
+                                        new String[] {DataBaseHistorySearch.DB_COLUMN_KEY,
+                                                DataBaseHistorySearch.DB_COLUMN_DESCRIPTION,
+                                                DataBaseHistorySearch.DB_COLUMN_TIMESTAMP,
+                                                DataBaseHistorySearch.DB_COLUMN_IS_LOCATION,
+                                                DataBaseHistorySearch.DB_COLUMN_LONGITUDE_CUSTOM,
+                                                DataBaseHistorySearch.DB_COLUMN_LATITUDE_CUSTOM}, // 与下面数组元素要一一对应
+                                        new int[] {R.id.search_key, R.id.search_description, R.id.search_timestamp, R.id.search_isLoc, R.id.search_longitude, R.id.search_latitude});
+                                mSearchHistoryList.setAdapter(simAdapt);
+                                mHistoryLayout.setVisibility(View.VISIBLE);
+                            }
                         } catch (Exception e) {
                             XLog.e("ERROR: delete database error");
                             GoUtils.DisplayToast(MainActivity.this,getResources().getString(R.string.history_delete_error));
@@ -1398,28 +1381,6 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                     .show();
             return true;
         });
-    }
-
-    /** 重查搜索历史并刷新下拉列表（新增/删除后调用） */
-    private void refreshSearchHistory() {
-        List<Map<String, Object>> data = getSearchHistory();
-        if (!data.isEmpty()) {
-            SimpleAdapter simAdapt = new SimpleAdapter(
-                    MainActivity.this,
-                    data,
-                    R.layout.search_item,
-                    new String[] {DataBaseHistorySearch.DB_COLUMN_KEY,
-                            DataBaseHistorySearch.DB_COLUMN_DESCRIPTION,
-                            DataBaseHistorySearch.DB_COLUMN_TIMESTAMP,
-                            DataBaseHistorySearch.DB_COLUMN_IS_LOCATION,
-                            DataBaseHistorySearch.DB_COLUMN_LONGITUDE_CUSTOM,
-                            DataBaseHistorySearch.DB_COLUMN_LATITUDE_CUSTOM}, // 与下面数组元素要一一对应
-                    new int[] {R.id.search_key, R.id.search_description, R.id.search_timestamp, R.id.search_isLoc, R.id.search_longitude, R.id.search_latitude});
-            mSearchHistoryList.setAdapter(simAdapt);
-            mHistoryLayout.setVisibility(View.VISIBLE);
-        } else {
-            mHistoryLayout.setVisibility(View.GONE);
-        }
     }
 
     // 请求搜索建议（高德输入提示），结果回调后刷新候选列表
@@ -1540,7 +1501,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void checkUpdateVersion(boolean result) {
-        String mapApiUrl = "https://api.github.com/repos/fejxc/AnyGo/releases/latest";
+        String mapApiUrl = "https://api.github.com/repos/fejxc/GoGoGo/releases/latest";
 
         okhttp3.Request request = new okhttp3.Request.Builder().url(mapApiUrl).get().build();
         final Call call = mOkHttpClient.newCall(request);

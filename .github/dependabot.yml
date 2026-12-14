@@ -11,7 +11,7 @@ updates:
     schedule:
       interval: "weekly"
     reviewers:
-      - "fejxc"
+      - "ZCShou"
     ignore:
       - dependency-name: "*github-script*"
   # Updates for Gradle dependencies used in the app
@@ -20,7 +20,7 @@ updates:
     schedule:
       interval: "daily"
     reviewers:
-      - "fejxc"
+      - "ZCShou"
     ignore:
       - dependency-name: "com.squareup.okhttp3:okhttp"
         versions: ["4.x"]

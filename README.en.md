@@ -6,9 +6,9 @@
 
 **An open-source fake location tool for Android, built on the Mock Location API and AMap SDK**
 
-[![Build](https://img.shields.io/github/actions/workflow/status/fejxc/AnyGo/build-check.yml?branch=master&label=CI)](https://github.com/fejxc/AnyGo/actions)
-[![Release](https://img.shields.io/github/v/release/fejxc/AnyGo)](https://github.com/fejxc/AnyGo/releases)
-[![License](https://img.shields.io/github/license/fejxc/AnyGo)](LICENSE)
+[![Build](https://img.shields.io/github/actions/workflow/status/fejxc/GoGoGo/build-check.yml?branch=master&label=CI)](https://github.com/fejxc/GoGoGo/actions)
+[![Release](https://img.shields.io/github/v/release/fejxc/GoGoGo)](https://github.com/fejxc/GoGoGo/releases)
+[![License](https://img.shields.io/github/license/fejxc/GoGoGo)](LICENSE)
 
 </div>
 
