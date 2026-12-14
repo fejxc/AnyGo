@@ -121,7 +121,8 @@ public final class AnyGoDatabase {
                     android.util.Log.w("AnyGoDatabase", "旧库重命名失败: " + legacyFile);
                 }
             } catch (Exception e) {
-                android.util.Log.e("AnyGoDatabase", "旧库迁移失败: " + entry.getKey() + " - " + e.getMessage());
+                android.util.Log.e("AnyGoDatabase", "旧库迁移失败: " + entry.getKey() + " - " + e);
+                com.elvishew.xlog.XLog.e("AnyGoDatabase: 迁移失败 " + entry.getKey() + " - " + e.getMessage());
                 try {
                     db.execSQL("detach database legacy");
                 } catch (Exception ignored) {
@@ -147,7 +148,7 @@ public final class AnyGoDatabase {
         }
 
         android.database.Cursor cols = db.rawQuery(
-                "pragma table_info(" + alias + "." + legacyName + ")", null);
+                "pragma " + alias + ".table_info(" + legacyName + ")", null);
         StringBuilder names = new StringBuilder();
         while (cols.moveToNext()) {
             if (names.length() > 0) {

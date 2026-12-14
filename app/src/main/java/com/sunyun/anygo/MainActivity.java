@@ -1312,15 +1312,37 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
             //如果是定位搜索（结果条目）
             if (row.type == DataBaseHistorySearch.DB_SEARCH_TYPE_RESULT) {
+                // 优先用 WGS 列（注入坐标语义），为空或非法时回退 CUSTOM 列（GCJ 显示坐标）；
+                // 兼容迁移/旧版本可能存在的空值或语义混杂记录
                 String lng = row.lngWgs;
                 String lat = row.latWgs;
-                if (TextUtils.isEmpty(lng) || TextUtils.isEmpty(lat)) {
-                    XLog.e("search history row missing WGS coords: " + searchKey);
+                boolean useWgs = !TextUtils.isEmpty(lng) && !TextUtils.isEmpty(lat);
+                double[] coordGcj;
+                if (useWgs) {
+                    try {
+                        // 隐藏键现为 WGS-84：转 GCJ-02 后标点显示
+                        double[] gcj = MapUtils.wgs2gcj02(Double.parseDouble(lng), Double.parseDouble(lat));
+                        coordGcj = gcj;
+                    } catch (NumberFormatException e) {
+                        useWgs = false;
+                        coordGcj = null;
+                    }
+                } else {
+                    coordGcj = null;
+                }
+                if (coordGcj == null && !TextUtils.isEmpty(row.lngCustom) && !TextUtils.isEmpty(row.latCustom)) {
+                    try {
+                        coordGcj = new double[]{Double.parseDouble(row.lngCustom), Double.parseDouble(row.latCustom)};
+                    } catch (NumberFormatException e) {
+                        coordGcj = null;
+                    }
+                }
+                if (coordGcj == null) {
+                    XLog.e("search history row has no valid coords: " + searchKey);
+                    GoUtils.DisplayToast(MainActivity.this, getResources().getString(R.string.history_error_location));
                     return;
                 }
-                // 隐藏键现为 WGS-84：转 GCJ-02 后标点显示
-                double[] gcj = MapUtils.wgs2gcj02(Double.parseDouble(lng), Double.parseDouble(lat));
-                mMarkLatLngMap = new LatLng(gcj[1], gcj[0]);
+                mMarkLatLngMap = new LatLng(coordGcj[1], coordGcj[0]);
                 CameraUpdate cameraUpdate = CameraUpdateFactory.changeLatLng(mMarkLatLngMap);
                 mAMap.moveCamera(cameraUpdate);
 
