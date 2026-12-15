@@ -82,6 +82,24 @@
     <string name="setting_group_about">关于</string>
     <string name="setting_version">版本号</string>
     <string name="setting_author">开发者</string>
+    <string name="setting_group_amap">高德地图</string>
+    <string name="setting_amap_key">自定义高德 API Key</string>
+    <string name="setting_amap_key_default">使用内置默认 Key（留空恢复默认）</string>
+    <string name="setting_amap_key_configured">已配置自定义 Key（点击修改，留空恢复默认）</string>
+    <string name="setting_amap_key_saved">已保存 Key，重启应用后完全生效</string>
+    <string name="setting_amap_sign_info">包名与签名 SHA1</string>
+    <string name="setting_amap_sign_copied">已复制包名与 SHA1 到剪贴板</string>
+    <string name="joystick_collapse">收起摇杆</string>
+    <string name="joystick_expand">展开摇杆</string>
+    <string name="fav_edit_title">编辑收藏名称</string>
+    <string name="fav_updated">已更新收藏名称</string>
+    <string name="fav_search_empty">未找到匹配的收藏位置</string>
+    <string name="route_manage">管理</string>
+    <string name="route_manage_title">管理已保存路线</string>
+    <string name="route_rename">重命名</string>
+    <string name="route_renamed">路线已重命名</string>
+    <string name="route_waypoint_delete_title">移除航点</string>
+    <string name="route_waypoint_delete_msg">确定要删除第 %1$d 个航点吗？</string>
 
     <!-- 历史记录页面 -->
     <string name="history_expiration">7</string>

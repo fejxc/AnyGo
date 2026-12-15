@@ -60,6 +60,8 @@ public class GoApplication extends Application {
             }
         });
 
+        applyAmapApiKey(this);
+
         // 高德 SDK 8.1.0 起要求先调用隐私合规接口，否则 SDK 无法工作
         MapsInitializer.updatePrivacyShow(this, true, true);
         MapsInitializer.updatePrivacyAgree(this, true);
@@ -67,6 +69,21 @@ public class GoApplication extends Application {
         AMapLocationClient.updatePrivacyAgree(this, true);
         ServiceSettings.getInstance().updatePrivacyShow(this, true, true);
         ServiceSettings.getInstance().updatePrivacyAgree(this, true);
+    }
+
+    /** 应用用户自定义的高德 API Key（留空时沿用 Manifest 编译期默认占位 Key） */
+    public static void applyAmapApiKey(android.content.Context context) {
+        String customKey = PreferenceManager.getDefaultSharedPreferences(context)
+                .getString("setting_amap_key", "");
+        if (customKey == null) {
+            return;
+        }
+        String trimmed = customKey.trim();
+        if (!trimmed.isEmpty()) {
+            MapsInitializer.setApiKey(trimmed);
+            AMapLocationClient.setApiKey(trimmed);
+            ServiceSettings.getInstance().setApiKey(trimmed);
+        }
     }
 
     /**

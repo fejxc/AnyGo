@@ -17,8 +17,8 @@
         android:orientation="horizontal">
 
         <LinearLayout
-            android:layout_width="@dimen/joystick_ctrl_btn_width"
-            android:layout_height="@dimen/joystick_ctrl_btn_height"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:background="@drawable/circle_shape_bg"
             android:gravity="center"
             android:orientation="horizontal">
@@ -29,20 +29,20 @@
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:clickable="false"
                 android:contentDescription="@string/joystick_move"
-                android:padding="7dp"
+                android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_move"
                 app:tint="@color/icon_normal" />
         </LinearLayout>
 
         <Space
-            android:layout_width="8dp"
+            android:layout_width="4dp"
             android:layout_height="wrap_content"
             android:layout_weight="1" />
 
         <LinearLayout
-            android:layout_width="@dimen/joystick_ctrl_btn_width"
-            android:layout_height="@dimen/joystick_ctrl_btn_height"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:background="@drawable/circle_shape_bg"
             android:gravity="center"
             android:orientation="horizontal">
@@ -53,20 +53,20 @@
                 android:layout_height="match_parent"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/joystick_history"
-                android:padding="7dp"
+                android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_history"
                 app:tint="@color/icon_normal" />
         </LinearLayout>
 
         <Space
-            android:layout_width="8dp"
+            android:layout_width="4dp"
             android:layout_height="wrap_content"
             android:layout_weight="1" />
 
         <LinearLayout
-            android:layout_width="@dimen/joystick_ctrl_btn_width"
-            android:layout_height="@dimen/joystick_ctrl_btn_height"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:background="@drawable/circle_shape_bg"
             android:gravity="center"
             android:orientation="horizontal">
@@ -77,9 +77,33 @@
                 android:layout_height="match_parent"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/joystick_map"
-                android:padding="7dp"
+                android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_map"
+                app:tint="@color/icon_normal" />
+        </LinearLayout>
+
+        <Space
+            android:layout_width="4dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
+
+        <LinearLayout
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/circle_shape_bg"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/joystick_collapse"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/joystick_collapse"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_down"
                 app:tint="@color/icon_normal" />
         </LinearLayout>
 

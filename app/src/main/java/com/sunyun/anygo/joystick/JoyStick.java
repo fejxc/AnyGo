@@ -54,6 +54,7 @@ public class JoyStick extends View {
     private static final int WINDOW_TYPE_JOYSTICK = 0;
     private static final int WINDOW_TYPE_MAP = 1;
     private static final int WINDOW_TYPE_HISTORY = 2;
+    private static final int WINDOW_TYPE_COLLAPSED = 3;
 
     private final Context mContext;
     private WindowManager.LayoutParams mWindowParamCurrent;
@@ -66,10 +67,13 @@ public class JoyStick extends View {
     private ImageButton btnRun;
     private boolean isBike;
     private ImageButton btnBike;
+    private RockerView mRockerView;
+    private ButtonView mButtonView;
     private JoyStickClickListener mListener;
 
     // 移动
     private View mJoystickLayout;
+    private View mCollapsedLayout;
     private GoUtils.TimeCount mTimer;
     private boolean isMove;
     private double mSpeed = 1.2;        /* 默认的速度，单位 m/s */
@@ -79,6 +83,40 @@ public class JoyStick extends View {
     private double disLng = 0;
     private double disLat = 0;
     private final SharedPreferences sharedPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener mPrefListener = (prefs, key) -> {
+        if (key == null) {
+            return;
+        }
+        switch (key) {
+            case "setting_joystick_type":
+                if (mTimer != null) {
+                    mTimer.cancel();
+                }
+                isMove = false;
+                applyJoystickType();
+                break;
+            case "setting_walk":
+                if (isWalk) {
+                    mSpeed = readSpeedPref("setting_walk", R.string.setting_walk_default, 1.2);
+                }
+                break;
+            case "setting_run":
+                if (isRun) {
+                    mSpeed = readSpeedPref("setting_run", R.string.setting_run_default, 3.6);
+                }
+                break;
+            case "setting_bike":
+                if (isBike) {
+                    mSpeed = readSpeedPref("setting_bike", R.string.setting_bike_default, 10.0);
+                }
+                break;
+            case "setting_altitude":
+                mAltitude = readDoublePref("setting_altitude", 55.0);
+                break;
+            default:
+                break;
+        }
+    };
     private static final String KEY_RAW_WGS_LNG = "KEY_RAW_WGS_LNG";
     private static final String KEY_RAW_WGS_LAT = "KEY_RAW_WGS_LAT";
 
@@ -101,58 +139,37 @@ public class JoyStick extends View {
     public JoyStick(Context context) {
         super(context);
         this.mContext = context;
-
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(mContext);
-
-        initWindowManager();
-
         inflater = LayoutInflater.from(mContext);
-
-        if (inflater != null) {
-            initJoyStickView();
-
-            initJoyStickMapView();
-
-            initHistoryView();
-        }
+        initAll();
     }
 
     public JoyStick(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         this.mContext = context;
-
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(mContext);
-
-        initWindowManager();
-
         inflater = LayoutInflater.from(mContext);
-
-        if (inflater != null) {
-            initJoyStickView();
-
-            initJoyStickMapView();
-
-            initHistoryView();
-        }
+        initAll();
     }
 
     public JoyStick(Context context, AttributeSet attrs) {
         super(context, attrs);
         this.mContext = context;
-
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(mContext);
-
-        initWindowManager();
-
         inflater = LayoutInflater.from(mContext);
+        initAll();
+    }
 
+    private void initAll() {
+        initWindowManager();
+        mAltitude = readDoublePref("setting_altitude", 55.0);
         if (inflater != null) {
             initJoyStickView();
-
+            initCollapsedView();
             initJoyStickMapView();
-
             initHistoryView();
         }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(mPrefListener);
     }
 
     public void setCurrentPosition(double lng, double lat, double alt) {
@@ -166,12 +183,9 @@ public class JoyStick extends View {
     public void show() {
         switch (mCurWin) {
             case WINDOW_TYPE_MAP:
-                if (mJoystickLayout.getParent() != null) {
-                    mWindowManager.removeView(mJoystickLayout);
-                }
-                if (mHistoryLayout.getParent() != null) {
-                    mWindowManager.removeView(mHistoryLayout);
-                }
+                removeIfAttached(mJoystickLayout, false);
+                removeIfAttached(mHistoryLayout, false);
+                removeIfAttached(mCollapsedLayout, false);
                 if (mMapLayout.getParent() == null) {
                     resetJoystickMap();
                     mWindowManager.addView(mMapLayout, mWindowParamCurrent);
@@ -187,13 +201,25 @@ public class JoyStick extends View {
                     }
                     mWindowManager.removeView(mMapLayout);
                 }
-                if (mJoystickLayout.getParent() != null) {
-                    mWindowManager.removeView(mJoystickLayout);
-                }
+                removeIfAttached(mJoystickLayout, false);
+                removeIfAttached(mCollapsedLayout, false);
                 fetchAllRecord();
                 showHistory(mAllRecord);
                 if (mHistoryLayout.getParent() == null) {
                     mWindowManager.addView(mHistoryLayout, mWindowParamCurrent);
+                }
+                break;
+            case WINDOW_TYPE_COLLAPSED:
+                if (mMapLayout.getParent() != null) {
+                    if (mMapView != null) {
+                        mMapView.onPause();
+                    }
+                    mWindowManager.removeView(mMapLayout);
+                }
+                removeIfAttached(mJoystickLayout, false);
+                removeIfAttached(mHistoryLayout, false);
+                if (mCollapsedLayout != null && mCollapsedLayout.getParent() == null) {
+                    mWindowManager.addView(mCollapsedLayout, mWindowParamCurrent);
                 }
                 break;
             case WINDOW_TYPE_JOYSTICK:
@@ -203,57 +229,65 @@ public class JoyStick extends View {
                     }
                     mWindowManager.removeView(mMapLayout);
                 }
-                if (mHistoryLayout.getParent() != null) {
-                    mWindowManager.removeView(mHistoryLayout);
-                }
+                removeIfAttached(mHistoryLayout, false);
+                removeIfAttached(mCollapsedLayout, false);
                 if (mJoystickLayout.getParent() == null) {
                     mWindowManager.addView(mJoystickLayout, mWindowParamCurrent);
+                    mJoystickLayout.post(() -> clampToScreen(mJoystickLayout));
                 }
                 break;
         }
     }
 
-    public void hide() {
-        if (mMapLayout.getParent() != null) {
-            if (mMapView != null) {
-                mMapView.onPause();
-            }
-            mWindowManager.removeViewImmediate(mMapLayout);
+    private void clampToScreen(View view) {
+        if (view == null || view.getParent() == null || view.getWidth() <= 0) {
+            return;
         }
-
-        if (mJoystickLayout.getParent() != null) {
-            mWindowManager.removeViewImmediate(mJoystickLayout);
-        }
-
-        if (mHistoryLayout.getParent() != null) {
-            mWindowManager.removeViewImmediate(mHistoryLayout);
+        int screenW = mContext.getResources().getDisplayMetrics().widthPixels;
+        int screenH = mContext.getResources().getDisplayMetrics().heightPixels;
+        int maxX = Math.max(0, screenW - view.getWidth());
+        int maxY = Math.max(0, screenH - view.getHeight());
+        int clampedX = Math.max(0, Math.min(maxX, mWindowParamCurrent.x));
+        int clampedY = Math.max(0, Math.min(maxY, mWindowParamCurrent.y));
+        if (clampedX != mWindowParamCurrent.x || clampedY != mWindowParamCurrent.y) {
+            mWindowParamCurrent.x = clampedX;
+            mWindowParamCurrent.y = clampedY;
+            mWindowManager.updateViewLayout(view, mWindowParamCurrent);
         }
     }
 
+    public void hide() {
+        if (mMapLayout.getParent() != null && mMapView != null) {
+            mMapView.onPause();
+        }
+        removeIfAttached(mMapLayout, true);
+        removeIfAttached(mJoystickLayout, true);
+        removeIfAttached(mHistoryLayout, true);
+        removeIfAttached(mCollapsedLayout, true);
+    }
+
     public void destroy() {
+        sharedPreferences.unregisterOnSharedPreferenceChangeListener(mPrefListener);
         // 先停自动移动计时器：onFinish 会自我重启，不 cancel 会以 1Hz 永久回调并泄漏 Service 与全部悬浮窗
         if (mTimer != null) {
             mTimer.cancel();
         }
         isMove = false;
 
-        if (mMapLayout.getParent() != null) {
-            if (mMapView != null) {
-                mMapView.onPause();
-            }
-            mWindowManager.removeViewImmediate(mMapLayout);
-        }
-
-        if (mJoystickLayout.getParent() != null) {
-            mWindowManager.removeViewImmediate(mJoystickLayout);
-        }
-
-        if (mHistoryLayout.getParent() != null) {
-            mWindowManager.removeViewImmediate(mHistoryLayout);
-        }
+        hide();
 
         if (mMapView != null) {
             mMapView.onDestroy();
+        }
+    }
+
+    private void removeIfAttached(View view, boolean immediate) {
+        if (view != null && view.getParent() != null) {
+            if (immediate) {
+                mWindowManager.removeViewImmediate(view);
+            } else {
+                mWindowManager.removeView(view);
+            }
         }
     }
 
@@ -326,6 +360,13 @@ public class JoyStick extends View {
             }
         });
 
+        /* 收起成小圆球 */
+        ImageButton btnCollapse = mJoystickLayout.findViewById(R.id.joystick_collapse);
+        btnCollapse.setOnClickListener(v -> {
+            mCurWin = WINDOW_TYPE_COLLAPSED;
+            show();
+        });
+
         /* 步行按键的点击处理 */
         btnWalk = mJoystickLayout.findViewById(R.id.joystick_walk);
         btnWalk.setOnClickListener(v -> {
@@ -385,21 +426,55 @@ public class JoyStick extends View {
             }
         });
         /* 方向键点击处理 */
-        RockerView rckView = mJoystickLayout.findViewById(R.id.joystick_rocker);
-        rckView.setListener(this::processDirection);
+        mRockerView = mJoystickLayout.findViewById(R.id.joystick_rocker);
+        mRockerView.setListener(this::processDirection);
 
         /* 方向键点击处理 */
-        ButtonView btnView = mJoystickLayout.findViewById(R.id.joystick_button);
-        btnView.setListener(this::processDirection);
+        mButtonView = mJoystickLayout.findViewById(R.id.joystick_button);
+        mButtonView.setListener(this::processDirection);
 
-        /* 这里用来决定摇杆类型 */
-        if (sharedPreferences.getString("setting_joystick_type", "0").equals("0")) {
-            rckView.setVisibility(VISIBLE);
-            btnView.setVisibility(GONE);
-        } else {
-            rckView.setVisibility(GONE);
-            btnView.setVisibility(VISIBLE);
+        applyJoystickType();
+    }
+
+    private void applyJoystickType() {
+        if (mRockerView == null || mButtonView == null) {
+            return;
         }
+        if ("0".equals(sharedPreferences.getString("setting_joystick_type", "0"))) {
+            mRockerView.setVisibility(VISIBLE);
+            mButtonView.setVisibility(GONE);
+        } else {
+            mRockerView.setVisibility(GONE);
+            mButtonView.setVisibility(VISIBLE);
+        }
+    }
+
+    private double readSpeedPref(String key, int defaultResId, double fallback) {
+        try {
+            String v = sharedPreferences.getString(key, getResources().getString(defaultResId));
+            return v == null ? fallback : Double.parseDouble(v);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private double readDoublePref(String key, double fallback) {
+        try {
+            String v = sharedPreferences.getString(key, String.valueOf(fallback));
+            return v == null ? fallback : Double.parseDouble(v);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void initCollapsedView() {
+        mCollapsedLayout = inflater.inflate(R.layout.joystick_collapsed, null);
+        mCollapsedLayout.setOnTouchListener(new JoyStickOnTouchListener(true));
+        mCollapsedLayout.setOnClickListener(v -> {
+            mCurWin = WINDOW_TYPE_JOYSTICK;
+            show();
+        });
     }
 
     private void processDirection(boolean auto, double angle, double r) {
@@ -428,8 +503,19 @@ public class JoyStick extends View {
     }
 
     private class JoyStickOnTouchListener implements OnTouchListener {
+        private final boolean mExpandOnClick;
         private int x;
         private int y;
+        private int startX;
+        private int startY;
+
+        JoyStickOnTouchListener() {
+            this(false);
+        }
+
+        JoyStickOnTouchListener(boolean expandOnClick) {
+            this.mExpandOnClick = expandOnClick;
+        }
 
         @Override
         public boolean onTouch(View view, MotionEvent event) {
@@ -437,6 +523,8 @@ public class JoyStick extends View {
                 case MotionEvent.ACTION_DOWN:
                     x = (int) event.getRawX();
                     y = (int) event.getRawY();
+                    startX = x;
+                    startY = y;
                     break;
                 case MotionEvent.ACTION_MOVE:
                     int nowX = (int) event.getRawX();
@@ -455,12 +543,19 @@ public class JoyStick extends View {
                     mWindowManager.updateViewLayout(view, mWindowParamCurrent);
                     break;
                 case MotionEvent.ACTION_UP:
-                    view.performClick();
+                    float slop = 6f * mContext.getResources().getDisplayMetrics().density;
+                    if (mExpandOnClick && Math.hypot(event.getRawX() - startX, event.getRawY() - startY) <= slop) {
+                        view.performClick();
+                        return true;
+                    }
+                    if (!mExpandOnClick) {
+                        view.performClick();
+                    }
                     break;
                 default:
                     break;
             }
-            return false;
+            return mExpandOnClick;
         }
     }
 

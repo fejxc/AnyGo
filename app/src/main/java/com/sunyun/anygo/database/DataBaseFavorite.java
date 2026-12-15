@@ -52,6 +52,16 @@ public class DataBaseFavorite extends SQLiteOpenHelper {
         }
     }
 
+    public static void updateFavoriteName(SQLiteDatabase sqLiteDatabase, long id, String name) {
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(DB_COLUMN_NAME, name);
+            sqLiteDatabase.update(TABLE_NAME, cv, DB_COLUMN_ID + " = ?", new String[]{String.valueOf(id)});
+        } catch (Exception e) {
+            XLog.e("DATABASE: favorite update error");
+        }
+    }
+
     public static void deleteFavorite(SQLiteDatabase sqLiteDatabase, long id) {
         try {
             sqLiteDatabase.delete(TABLE_NAME, DB_COLUMN_ID + " = ?", new String[]{String.valueOf(id)});

@@ -1,7 +1,11 @@
 package com.sunyun.anygo;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.os.Bundle;
 import android.text.InputType;
+import android.text.TextUtils;
 
 import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
@@ -79,6 +83,58 @@ public class FragmentSettings extends PreferenceFragmentCompat {
 
         EditTextPreference pfPosHisValid = findPreference("setting_history_expiration");
         setupDecimalEditTextPreference(pfPosHisValid);
+
+        EditTextPreference pfAmapKey = findPreference("setting_amap_key");
+        if (pfAmapKey != null) {
+            pfAmapKey.setSummaryProvider((Preference.SummaryProvider<EditTextPreference>) pref -> {
+                String val = pref.getText();
+                if (TextUtils.isEmpty(val) || val.trim().isEmpty()) {
+                    return getString(R.string.setting_amap_key_default);
+                }
+                String t = val.trim();
+                String masked = t.length() > 8
+                        ? t.substring(0, 4) + "****" + t.substring(t.length() - 4)
+                        : "****";
+                return getString(R.string.setting_amap_key_configured) + " · " + masked;
+            });
+            pfAmapKey.setOnBindEditTextListener(editText -> {
+                editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+                editText.setHint(R.string.setting_amap_key_default);
+                editText.setSelection(editText.length());
+            });
+            pfAmapKey.setOnPreferenceChangeListener((preference, newValue) -> {
+                Context ctx = getContext();
+                if (ctx != null) {
+                    String val = newValue == null ? "" : newValue.toString().trim();
+                    if (!val.isEmpty()) {
+                        com.amap.api.maps.MapsInitializer.setApiKey(val);
+                        com.amap.api.location.AMapLocationClient.setApiKey(val);
+                        com.amap.api.services.core.ServiceSettings.getInstance().setApiKey(val);
+                    }
+                    GoUtils.DisplayToast(ctx, getString(R.string.setting_amap_key_saved));
+                }
+                return true;
+            });
+        }
+
+        Preference pfAmapSign = findPreference("setting_amap_sign_info");
+        if (pfAmapSign != null) {
+            Context ctx = getContext();
+            if (ctx != null) {
+                String pkg = ctx.getPackageName();
+                String sha1 = GoUtils.getAppSignatureSha1(ctx);
+                String summaryText = "包名: " + pkg + "\nSHA1: " + (sha1.isEmpty() ? "未获取到签名" : sha1);
+                pfAmapSign.setSummary(summaryText);
+                pfAmapSign.setOnPreferenceClickListener(pref -> {
+                    ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("AMapSignInfo", summaryText));
+                        GoUtils.DisplayToast(ctx, getString(R.string.setting_amap_sign_copied));
+                    }
+                    return true;
+                });
+            }
+        }
 
         // 设置版本号
         String verName;

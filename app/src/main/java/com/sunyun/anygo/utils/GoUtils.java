@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.location.LocationManager;
 import android.location.provider.ProviderProperties;
 import android.net.ConnectivityManager;
@@ -12,6 +13,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.CountDownTimer;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -21,6 +23,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import com.elvishew.xlog.XLog;
 
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -143,6 +146,37 @@ public class GoUtils {
         }
 
         return null;
+    }
+
+    /** 获取当前安装包签名证书的 SHA1（格式：AA:BB:...），用于高德控制台绑定 Key */
+    @SuppressWarnings("deprecation")
+    public static String getAppSignatureSha1(Context context) {
+        try {
+            PackageManager pm = context.getPackageManager();
+            Signature[] signatures;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageInfo info = pm.getPackageInfo(context.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+                signatures = info.signingInfo != null ? info.signingInfo.getApkContentsSigners() : null;
+            } else {
+                PackageInfo info = pm.getPackageInfo(context.getPackageName(), PackageManager.GET_SIGNATURES);
+                signatures = info.signatures;
+            }
+            if (signatures == null || signatures.length == 0) {
+                return "";
+            }
+            byte[] certBytes = signatures[0].toByteArray();
+            byte[] sha1 = MessageDigest.getInstance("SHA1").digest(certBytes);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < sha1.length; i++) {
+                if (i > 0) {
+                    sb.append(':');
+                }
+                sb.append(String.format(Locale.US, "%02X", sha1[i] & 0xFF));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /**

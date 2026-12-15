@@ -87,6 +87,23 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        app:title="@string/setting_group_amap"
+        app:iconSpaceReserved="false">
+
+        <EditTextPreference
+            app:key="setting_amap_key"
+            app:title="@string/setting_amap_key"
+            app:dialogTitle="@string/setting_amap_key"
+            app:defaultValue=""
+            app:iconSpaceReserved="false"/>
+
+        <Preference
+            app:key="setting_amap_sign_info"
+            app:title="@string/setting_amap_sign_info"
+            app:iconSpaceReserved="false"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:title="@string/setting_group_about"
         app:iconSpaceReserved="false">
 

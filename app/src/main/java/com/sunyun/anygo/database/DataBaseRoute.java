@@ -50,6 +50,18 @@ public class DataBaseRoute extends SQLiteOpenHelper {
         }
     }
 
+    public static void renameRoute(SQLiteDatabase sqLiteDatabase, long id, String newName) {
+        try {
+            sqLiteDatabase.delete(TABLE_NAME, DB_COLUMN_NAME + " = ? AND " + DB_COLUMN_ID + " != ?",
+                    new String[]{newName, String.valueOf(id)});
+            ContentValues cv = new ContentValues();
+            cv.put(DB_COLUMN_NAME, newName);
+            sqLiteDatabase.update(TABLE_NAME, cv, DB_COLUMN_ID + " = ?", new String[]{String.valueOf(id)});
+        } catch (Exception e) {
+            XLog.e("DATABASE: route rename error");
+        }
+    }
+
     public static void deleteRoute(SQLiteDatabase sqLiteDatabase, long id) {
         try {
             sqLiteDatabase.delete(TABLE_NAME, DB_COLUMN_ID + " = ?", new String[]{String.valueOf(id)});

@@ -90,6 +90,26 @@ public class RouteEditorActivity extends BaseActivity {
         mAMap = mMapView.getMap();
         mAMap.getUiSettings().setZoomControlsEnabled(false);
         mAMap.setOnMapClickListener(this::addPoint);
+        mAMap.setOnMarkerClickListener(marker -> {
+            Object tag = marker.getObject();
+            if (tag instanceof Integer) {
+                int idx = (Integer) tag;
+                if (idx >= 0 && idx < mPoints.size()) {
+                    new MaterialAlertDialogBuilder(this)
+                            .setTitle(R.string.route_waypoint_delete_title)
+                            .setMessage(getString(R.string.route_waypoint_delete_msg, idx + 1))
+                            .setPositiveButton(R.string.action_delete, (d, w) -> {
+                                if (idx < mPoints.size()) {
+                                    mPoints.remove(idx);
+                                    redrawOverlays();
+                                }
+                            })
+                            .setNegativeButton(R.string.precheck_close, null)
+                            .show();
+                }
+            }
+            return true;
+        });
 
         mRouteDB = new DataBaseRoute(getApplicationContext()).getWritableDatabase();
 
@@ -191,10 +211,12 @@ public class RouteEditorActivity extends BaseActivity {
             for (int i = 0; i < total; i++) {
                 double[] pt = mPoints.get(i);
                 LatLng ll = new LatLng(pt[1], pt[0]);
-                mWayMarkers.add(mAMap.addMarker(new MarkerOptions()
+                Marker marker = mAMap.addMarker(new MarkerOptions()
                         .position(ll)
                         .anchor(0.5f, 0.5f)
-                        .icon(createWaypointDescriptor(i, total))));
+                        .icon(createWaypointDescriptor(i, total)));
+                marker.setObject(i);
+                mWayMarkers.add(marker);
                 po.add(ll);
             }
             if (total >= 2) {
@@ -366,17 +388,67 @@ public class RouteEditorActivity extends BaseActivity {
                             new LatLng(mPoints.get(0)[1], mPoints.get(0)[0]), 14f));
                     GoUtils.DisplayToast(this, getResources().getString(R.string.route_loaded, names.get(w)));
                 })
-                .setNeutralButton(R.string.route_manage_delete, (d, w) -> showDeleteDialog(names, ids))
+                .setNeutralButton(R.string.route_manage, (d, w) -> showManageDialog(names, ids))
                 .setNegativeButton(R.string.precheck_close, null)
                 .show();
     }
 
-    private void showDeleteDialog(List<String> names, List<long[]> ids) {
+    private void showManageDialog(List<String> names, List<long[]> ids) {
         new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.route_manage_delete)
+                .setTitle(R.string.route_manage_title)
                 .setItems(names.toArray(new String[0]), (d, w) -> {
-                    DataBaseRoute.deleteRoute(mRouteDB, ids.get(w)[0]);
-                    GoUtils.DisplayToast(this, getResources().getString(R.string.fav_deleted));
+                    String currentName = names.get(w);
+                    long routeId = ids.get(w)[0];
+                    String[] actions = new String[]{
+                            getString(R.string.route_rename),
+                            getString(R.string.action_delete)
+                    };
+                    new MaterialAlertDialogBuilder(this)
+                            .setTitle(currentName)
+                            .setItems(actions, (d2, which) -> {
+                                if (which == 0) {
+                                    showRenameRouteDialog(routeId, currentName);
+                                } else {
+                                    DataBaseRoute.deleteRoute(mRouteDB, routeId);
+                                    GoUtils.DisplayToast(this, getResources().getString(R.string.fav_deleted));
+                                }
+                            })
+                            .setNegativeButton(R.string.precheck_close, null)
+                            .show();
+                })
+                .setNegativeButton(R.string.precheck_close, null)
+                .show();
+    }
+
+    private void showRenameRouteDialog(long routeId, String currentName) {
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20 * density);
+        int padTop = Math.round(8 * density);
+
+        TextInputLayout til = new TextInputLayout(this, null,
+                com.google.android.material.R.style.Widget_MaterialComponents_TextInputLayout_OutlinedBox);
+        til.setHint(getString(R.string.route_name_hint));
+        til.setBoxCornerRadii(12 * density, 12 * density, 12 * density, 12 * density);
+        til.setPadding(padH, padTop, padH, 0);
+
+        TextInputEditText input = new TextInputEditText(til.getContext());
+        input.setText(currentName);
+        if (currentName != null) {
+            input.setSelection(currentName.length());
+        }
+        til.addView(input);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.route_rename)
+                .setView(til)
+                .setPositiveButton("确定", (d, w) -> {
+                    String newName = input.getText() == null ? "" : input.getText().toString().trim();
+                    if (newName.isEmpty()) {
+                        GoUtils.DisplayToast(this, getString(R.string.app_error_input_null));
+                        return;
+                    }
+                    DataBaseRoute.renameRoute(mRouteDB, routeId, newName);
+                    GoUtils.DisplayToast(this, getString(R.string.route_renamed));
                 })
                 .setNegativeButton(R.string.precheck_close, null)
                 .show();

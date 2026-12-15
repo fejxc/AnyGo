@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -16,6 +17,7 @@ import android.view.ViewGroup;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.PopupMenu;
+import android.widget.SearchView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -25,6 +27,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.elvishew.xlog.XLog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.sunyun.anygo.database.DataBaseFavorite;
 import com.sunyun.anygo.utils.GoUtils;
 
@@ -65,9 +69,13 @@ public class FavoritesActivity extends BaseActivity {
     private SQLiteDatabase mFavDB;
     private RecyclerView mRecyclerView;
     private View mEmptyStateContainer;
+    private View mSearchLayout;
     private TextView mNoRecordText;
+    private TextView mEmptyHint;
     private FavoriteAdapter mAdapter;
     private final List<FavoriteRecord> mRecords = new ArrayList<>();
+    private final List<FavoriteRecord> mDisplayRecords = new ArrayList<>();
+    private String mCurrentQuery = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,8 +95,11 @@ public class FavoritesActivity extends BaseActivity {
         emptyIcon.setImageResource(R.drawable.ic_fav);
         mNoRecordText = findViewById(R.id.record_no_textview);
         mNoRecordText.setText(R.string.fav_none);
-        TextView emptyHint = findViewById(R.id.empty_state_hint);
-        emptyHint.setText(R.string.fav_empty_hint);
+        mEmptyHint = findViewById(R.id.empty_state_hint);
+        mEmptyHint.setText(R.string.fav_empty_hint);
+        mSearchLayout = findViewById(R.id.search_linear);
+
+        initSearchView();
 
         mRecyclerView = findViewById(R.id.record_recycler_view);
         mRecyclerView.setLayoutManager(new LinearLayoutManager(this));
@@ -264,17 +275,100 @@ public class FavoritesActivity extends BaseActivity {
         }
     }
 
+    private void initSearchView() {
+        SearchView searchView = findViewById(R.id.searchView);
+        searchView.onActionViewExpanded();
+        searchView.setSubmitButtonEnabled(false);
+        searchView.setFocusable(false);
+        searchView.clearFocus();
+        searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+            @Override
+            public boolean onQueryTextSubmit(String query) {
+                return false;
+            }
+
+            @Override
+            public boolean onQueryTextChange(String newText) {
+                mCurrentQuery = newText == null ? "" : newText.trim();
+                showList();
+                return false;
+            }
+        });
+    }
+
     private void showList() {
+        mDisplayRecords.clear();
+        if (TextUtils.isEmpty(mCurrentQuery)) {
+            mDisplayRecords.addAll(mRecords);
+        } else {
+            String q = mCurrentQuery.toLowerCase(Locale.ROOT);
+            for (FavoriteRecord rec : mRecords) {
+                if (rec.name.toLowerCase(Locale.ROOT).contains(q)
+                        || rec.address.toLowerCase(Locale.ROOT).contains(q)
+                        || rec.coordDisplay.toLowerCase(Locale.ROOT).contains(q)
+                        || rec.timeStr.toLowerCase(Locale.ROOT).contains(q)) {
+                    mDisplayRecords.add(rec);
+                }
+            }
+        }
+
         if (mRecords.isEmpty()) {
+            mSearchLayout.setVisibility(View.GONE);
             mRecyclerView.setVisibility(View.GONE);
+            mNoRecordText.setText(R.string.fav_none);
+            mEmptyHint.setVisibility(View.VISIBLE);
+            mEmptyStateContainer.setVisibility(View.VISIBLE);
+        } else if (mDisplayRecords.isEmpty()) {
+            mSearchLayout.setVisibility(View.VISIBLE);
+            mRecyclerView.setVisibility(View.GONE);
+            mNoRecordText.setText(R.string.fav_search_empty);
+            mEmptyHint.setVisibility(View.GONE);
             mEmptyStateContainer.setVisibility(View.VISIBLE);
         } else {
+            mSearchLayout.setVisibility(View.VISIBLE);
             mEmptyStateContainer.setVisibility(View.GONE);
             mRecyclerView.setVisibility(View.VISIBLE);
         }
         if (mAdapter != null) {
             mAdapter.notifyDataSetChanged();
         }
+    }
+
+    private void showEditDialog(FavoriteRecord rec) {
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20 * density);
+        int padTop = Math.round(8 * density);
+
+        TextInputLayout til = new TextInputLayout(this, null,
+                com.google.android.material.R.style.Widget_MaterialComponents_TextInputLayout_OutlinedBox);
+        til.setHint(getString(R.string.fav_add_hint));
+        til.setBoxCornerRadii(12 * density, 12 * density, 12 * density, 12 * density);
+        til.setPadding(padH, padTop, padH, 0);
+
+        TextInputEditText input = new TextInputEditText(til.getContext());
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setText(rec.name);
+        if (rec.name != null) {
+            input.setSelection(rec.name.length());
+        }
+        til.addView(input);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.fav_edit_title)
+                .setView(til)
+                .setPositiveButton("确认", (dialog, which) -> {
+                    String newName = input.getText() == null ? "" : input.getText().toString().trim();
+                    if (newName.isEmpty()) {
+                        GoUtils.DisplayToast(this, getString(R.string.app_error_input_null));
+                        return;
+                    }
+                    DataBaseFavorite.updateFavoriteName(mFavDB, rec.id, newName);
+                    fetchAll();
+                    showList();
+                    GoUtils.DisplayToast(this, getString(R.string.fav_updated));
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void showDeleteDialog(FavoriteRecord rec) {
@@ -294,10 +388,18 @@ public class FavoritesActivity extends BaseActivity {
     private void showFavoriteMenu(View anchor, FavoriteRecord rec) {
         PopupMenu popupMenu = new PopupMenu(this, anchor);
         popupMenu.setGravity(Gravity.END);
+        popupMenu.getMenu().add(R.string.action_edit);
         popupMenu.getMenu().add(R.string.action_delete);
         popupMenu.setOnMenuItemClickListener(item -> {
-            showDeleteDialog(rec);
-            return true;
+            String title = item.getTitle().toString();
+            if (title.equals(getString(R.string.action_edit))) {
+                showEditDialog(rec);
+                return true;
+            } else if (title.equals(getString(R.string.action_delete))) {
+                showDeleteDialog(rec);
+                return true;
+            }
+            return false;
         });
         popupMenu.show();
     }
@@ -312,7 +414,7 @@ public class FavoritesActivity extends BaseActivity {
 
         @Override
         public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-            FavoriteRecord rec = mRecords.get(position);
+            FavoriteRecord rec = mDisplayRecords.get(position);
             holder.badgeIcon.setImageResource(R.drawable.ic_fav);
             holder.title.setText(rec.name);
             if (TextUtils.isEmpty(rec.address)) {
@@ -330,7 +432,7 @@ public class FavoritesActivity extends BaseActivity {
                 finish();
             });
             holder.itemView.setOnLongClickListener(v -> {
-                showDeleteDialog(rec);
+                showFavoriteMenu(holder.actionBtn, rec);
                 return true;
             });
             holder.actionBtn.setOnClickListener(v -> showFavoriteMenu(v, rec));
@@ -338,7 +440,7 @@ public class FavoritesActivity extends BaseActivity {
 
         @Override
         public int getItemCount() {
-            return mRecords.size();
+            return mDisplayRecords.size();
         }
 
         class ViewHolder extends RecyclerView.ViewHolder {
