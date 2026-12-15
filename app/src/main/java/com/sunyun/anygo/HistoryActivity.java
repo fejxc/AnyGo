@@ -179,8 +179,13 @@ public class HistoryActivity extends BaseActivity {
     private void recordArchive() {
         double limits;
         try {
-            limits = Double.parseDouble(sharedPreferences.getString("setting_pos_history", getResources().getString(R.string.history_expiration)));
+            limits = Double.parseDouble(sharedPreferences.getString(
+                    "setting_history_expiration",
+                    getResources().getString(R.string.history_expiration)));
         } catch (NumberFormatException e) {
+            limits = 7;
+        }
+        if (limits <= 0) {
             limits = 7;
         }
         final long weekSecond = (long) (limits * 24 * 60 * 60);
@@ -315,10 +320,23 @@ public class HistoryActivity extends BaseActivity {
                 .show();
     }
 
+    private double parsePrefDouble(String key, double fallback) {
+        try {
+            String raw = sharedPreferences.getString(key, String.valueOf(fallback));
+            return raw == null ? fallback : Double.parseDouble(raw);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
     private String[] randomOffset(String longitude, String latitude) {
-        String max_offset_default = getResources().getString(R.string.setting_random_offset_default);
-        double lon_max_offset = Double.parseDouble(Objects.requireNonNull(sharedPreferences.getString("setting_lon_max_offset", max_offset_default)));
-        double lat_max_offset = Double.parseDouble(Objects.requireNonNull(sharedPreferences.getString("setting_lat_max_offset", max_offset_default)));
+        double fallbackOffset = 10.0;
+        try {
+            fallbackOffset = Double.parseDouble(getResources().getString(R.string.setting_random_offset_default));
+        } catch (NumberFormatException ignored) {
+        }
+        double lon_max_offset = parsePrefDouble("setting_lon_max_offset", fallbackOffset);
+        double lat_max_offset = parsePrefDouble("setting_lat_max_offset", fallbackOffset);
         double lon = Double.parseDouble(longitude);
         double lat = Double.parseDouble(latitude);
 

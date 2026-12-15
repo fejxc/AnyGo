@@ -68,13 +68,8 @@ public class FragmentSettings extends PreferenceFragmentCompat {
         if (pLog != null) {
             pLog.setOnPreferenceChangeListener((preference, newValue) -> {
                 if(((SwitchPreferenceCompat) preference).isChecked() != (Boolean) newValue) {
-                    XLog.d(preference.getKey() + newValue);
-
-                    if (Boolean.parseBoolean(newValue.toString())) {
-                        XLog.d("on");
-                    } else {
-                        XLog.d("off");
-                    }
+                    boolean logOff = Boolean.parseBoolean(newValue.toString());
+                    GoApplication.setLogEnabled(!logOff);
                     return true;
                 } else {
                     return false;

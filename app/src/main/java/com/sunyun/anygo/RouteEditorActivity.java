@@ -58,6 +58,7 @@ import java.util.Locale;
  */
 public class RouteEditorActivity extends BaseActivity {
     private static final int REQ_IMPORT_GPX = 1001;
+    private static final String STATE_ROUTE_POINTS = "state_route_points";
 
     private MapView mMapView;
     private AMap mAMap;
@@ -101,6 +102,29 @@ public class RouteEditorActivity extends BaseActivity {
         findViewById(R.id.btn_route_start).setOnClickListener(v -> startRoute());
         findViewById(R.id.route_zoom_in).setOnClickListener(v -> mAMap.animateCamera(CameraUpdateFactory.zoomIn()));
         findViewById(R.id.route_zoom_out).setOnClickListener(v -> mAMap.animateCamera(CameraUpdateFactory.zoomOut()));
+
+        if (savedInstanceState != null) {
+            double[] savedPts = savedInstanceState.getDoubleArray(STATE_ROUTE_POINTS);
+            if (savedPts != null && savedPts.length >= 2) {
+                for (int i = 0; i + 1 < savedPts.length; i += 2) {
+                    mPoints.add(new double[]{savedPts[i], savedPts[i + 1]});
+                }
+                redrawOverlays();
+            }
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (!mPoints.isEmpty()) {
+            double[] flat = new double[mPoints.size() * 2];
+            for (int i = 0; i < mPoints.size(); i++) {
+                flat[i * 2] = mPoints.get(i)[0];
+                flat[i * 2 + 1] = mPoints.get(i)[1];
+            }
+            outState.putDoubleArray(STATE_ROUTE_POINTS, flat);
+        }
     }
 
     @Override
@@ -254,7 +278,7 @@ public class RouteEditorActivity extends BaseActivity {
         double dLng = Math.toRadians(lng2 - lng1);
         double h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
                 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-        return 2 * R * Math.asin(Math.sqrt(h));
+        return 2 * R * Math.asin(Math.min(1.0, Math.sqrt(Math.max(0.0, h))));
     }
 
     private static String formatDistance(double meters) {
@@ -445,16 +469,17 @@ public class RouteEditorActivity extends BaseActivity {
             return;
         }
 
-        // 速度模式（米/秒，与摇杆档位一致）
+        // 速度模式（米/秒，读取设置页的步行/跑步/骑行速度，与摇杆档位一致）
+        android.content.SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
         RadioGroup rg = findViewById(R.id.route_speed_group);
         double speed;
         int checked = rg.getCheckedRadioButtonId();
         if (checked == R.id.route_run) {
-            speed = 3.6;
+            speed = parsePrefSpeed(prefs, "setting_run", 3.6);
         } else if (checked == R.id.route_bike) {
-            speed = 10.0;
+            speed = parsePrefSpeed(prefs, "setting_bike", 10.0);
         } else {
-            speed = 1.2;
+            speed = parsePrefSpeed(prefs, "setting_walk", 1.2);
         }
         RadioButton checkedBtn = findViewById(checked == View.NO_ID ? R.id.route_walk : checked);
         checkedBtn.setChecked(true);
@@ -480,6 +505,15 @@ public class RouteEditorActivity extends BaseActivity {
 
         Toast.makeText(this, R.string.route_started, Toast.LENGTH_LONG).show();
         finish();
+    }
+
+    private static double parsePrefSpeed(android.content.SharedPreferences prefs, String key, double fallback) {
+        try {
+            double v = Double.parseDouble(prefs.getString(key, String.valueOf(fallback)));
+            return v > 0 ? v : fallback;
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     /** 仅用于把服务拉起后立刻解绑（路线模式无 Binder 交互，状态恢复走 MainActivity.onStart） */

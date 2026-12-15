@@ -56,6 +56,7 @@ public class ServiceGo extends Service {
     /** 模拟位置状态回调（约 1s 一次，子线程回调，消费方自行切主线程） */
     public interface OnMockStatusListener {
         void onMockPosition(double lng, double lat, double alt);
+        default void onMockStopped() {}
     }
 
     public static void setStatusListener(OnMockStatusListener l) {
@@ -80,12 +81,14 @@ public class ServiceGo extends Service {
     private double mPrevLat = 0;
     private boolean mJumpFlag = true;   // 初始化/传送跳变后，首个 tick 速度置 0
     private float mCurSpeed = 0f;       // 当前 tick 注入的速度
+    private long mLastTickMs = 0L;      // 上次推进位置的时间戳（elapsedRealtime）
     private static final int HANDLER_MSG_ID = 0;
     private static final String SERVICE_GO_HANDLER_NAME = "ServiceGoLocation";
     private LocationManager mLocManager;
     private HandlerThread mLocHandlerThread;
     private Handler mLocHandler;
     private boolean isStop = false;
+    private boolean mProviderReady = false;
     // 通知栏消息
     /* 路线模拟 */
     public static final String EXTRA_ROUTE = "route_mode";
@@ -98,6 +101,7 @@ public class ServiceGo extends Service {
     private double mSegDone = 0;        // 当前航段已走米数
     private double mRouteSpeed = 1.2;
     private boolean mRouteDone = false; // 非环回模式走完后的停住状态
+    private double[] mRouteFlatPts = null; // 缓存扁平航点数组供持久化恢复
 
     private static final int SERVICE_GO_NOTE_ID = 1;
     private static final String SERVICE_GO_NOTE_ACTION_JOYSTICK_SHOW = "ShowJoyStick";
@@ -126,11 +130,19 @@ public class ServiceGo extends Service {
         addTestProviderNetwork();
 
         removeTestProviderGPS();
-        addTestProviderGPS();
+        mProviderReady = addTestProviderGPS();
 
         // 融合定位 Provider（国产 ROM 与微信/Keep 等常用），部分机型不存在该 Provider，失败忽略
         removeTestProviderFused();
         addTestProviderFused();
+
+        initNotification();
+
+        if (!mProviderReady) {
+            sRunning = false;
+            stopSelf();
+            return;
+        }
 
         sRunning = true;
         sCurLng = mCurLng;
@@ -139,13 +151,15 @@ public class ServiceGo extends Service {
 
         initGoLocation();
 
-        initNotification();
-
         initJoyStick();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!mProviderReady) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         // START_STICKY：进程被杀后系统以 null Intent 重启服务。进程内存已丢失，
         // 从持久化记录恢复被杀前的位置（无记录才落到默认点），避免用户被静默传到默认位置
         if (intent != null) {
@@ -155,6 +169,7 @@ public class ServiceGo extends Service {
             mJumpFlag = true;
             mStepsRemaining = 0;
             mRouteMode = false;
+            mRouteFlatPts = null;
 
             // 路线模式：注入航点序列，沿路线连续移动
             if (intent.getBooleanExtra(EXTRA_ROUTE, false)) {
@@ -164,6 +179,7 @@ public class ServiceGo extends Service {
                     for (int i = 0; i + 1 < pts.length; i += 2) {
                         mRoutePts.add(new double[]{pts[i], pts[i + 1]});
                     }
+                    mRouteFlatPts = pts;
                     mRouteSpeed = intent.getDoubleExtra(EXTRA_ROUTE_SPEED, 1.2);
                     mRouteMode = true;
                     mRouteSeg = 0;
@@ -177,11 +193,27 @@ public class ServiceGo extends Service {
             }
         } else {
             SharedPreferences prefs = getSharedPreferences(LastPositionStore.PREFS_NAME, MODE_PRIVATE);
+            LastPositionStore.RouteState routeState = LastPositionStore.loadRoute(prefs);
+            if (routeState != null) {
+                mRoutePts.clear();
+                for (int i = 0; i + 1 < routeState.points.length; i += 2) {
+                    mRoutePts.add(new double[]{routeState.points[i], routeState.points[i + 1]});
+                }
+                mRouteFlatPts = routeState.points;
+                mRouteSpeed = routeState.speed;
+                mRouteSeg = routeState.segIndex;
+                mSegDone = routeState.segDone;
+                mRouteMode = true;
+                mRouteDone = false;
+            }
             double[] last = LastPositionStore.load(prefs);
             if (last != null) {
                 mCurLng = last[0];
                 mCurLat = last[1];
                 mCurAlt = last[2];
+            } else if (mRouteMode && !mRoutePts.isEmpty()) {
+                mCurLng = mRoutePts.get(0)[0];
+                mCurLat = mRoutePts.get(0)[1];
             }
             mJumpFlag = true;
             mStepsRemaining = 0;
@@ -190,34 +222,57 @@ public class ServiceGo extends Service {
         sCurLat = mCurLat;
         sCurAlt = mCurAlt;
 
-        mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
+        if (mJoyStick != null) {
+            mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
+        }
         persistLastPosition();
 
         return START_STICKY;
     }
 
-    /** 把当前模拟位置落盘（apply 异步写），供 START_STICKY 重启时恢复 */
+    /** 把当前模拟位置及路线状态落盘（apply 异步写），供 START_STICKY 重启时恢复 */
     private void persistLastPosition() {
         SharedPreferences prefs = getSharedPreferences(LastPositionStore.PREFS_NAME, MODE_PRIVATE);
         LastPositionStore.save(prefs, mCurLng, mCurLat, mCurAlt);
+        if (mRouteMode && mRouteFlatPts != null) {
+            LastPositionStore.saveRoute(prefs, mRouteFlatPts, mRouteSpeed, mRouteSeg, mSegDone);
+        } else {
+            LastPositionStore.clearRoute(prefs);
+        }
     }
 
     @Override
     public void onDestroy() {
         isStop = true;
-        mLocHandler.removeMessages(HANDLER_MSG_ID);
-        mLocHandlerThread.quit();
+        if (mLocHandler != null) {
+            mLocHandler.removeMessages(HANDLER_MSG_ID);
+        }
+        if (mLocHandlerThread != null) {
+            mLocHandlerThread.quitSafely();
+        }
 
-        mJoyStick.destroy();
+        if (mJoyStick != null) {
+            mJoyStick.destroy();
+        }
 
         removeTestProviderNetwork();
         removeTestProviderGPS();
         removeTestProviderFused();
 
         sRunning = false;
+        OnMockStatusListener l = sStatusListener;
         sStatusListener = null;
+        if (l != null) {
+            l.onMockStopped();
+        }
 
-        unregisterReceiver(mActReceiver);
+        if (mActReceiver != null) {
+            try {
+                unregisterReceiver(mActReceiver);
+            } catch (IllegalArgumentException ignored) {
+            }
+            mActReceiver = null;
+        }
         stopForeground(STOP_FOREGROUND_REMOVE);
 
         super.onDestroy();
@@ -228,6 +283,7 @@ public class ServiceGo extends Service {
         IntentFilter filter = new IntentFilter();
         filter.addAction(SERVICE_GO_NOTE_ACTION_JOYSTICK_SHOW);
         filter.addAction(SERVICE_GO_NOTE_ACTION_JOYSTICK_HIDE);
+        filter.addAction(SERVICE_GO_NOTE_ACTION_STOP);
         registerReceiver(mActReceiver, filter);
 
         NotificationChannel mChannel = new NotificationChannel(SERVICE_GO_NOTE_CHANNEL_ID, SERVICE_GO_NOTE_CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT);
@@ -243,7 +299,7 @@ public class ServiceGo extends Service {
         Intent showIntent = new Intent(SERVICE_GO_NOTE_ACTION_JOYSTICK_SHOW);
         PendingIntent showPendingPI = PendingIntent.getBroadcast(this, 0, showIntent, PendingIntent.FLAG_IMMUTABLE);
         Intent hideIntent = new Intent(SERVICE_GO_NOTE_ACTION_JOYSTICK_HIDE);
-        PendingIntent hidePendingPI = PendingIntent.getBroadcast(this, 0, hideIntent, PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent hidePendingPI = PendingIntent.getBroadcast(this, 3, hideIntent, PendingIntent.FLAG_IMMUTABLE);
         Intent stopIntent = new Intent(SERVICE_GO_NOTE_ACTION_STOP);
         PendingIntent stopPendingPI = PendingIntent.getBroadcast(this, 2, stopIntent, PendingIntent.FLAG_IMMUTABLE);
 
@@ -301,55 +357,54 @@ public class ServiceGo extends Service {
             // 这里的Handler对象可以看作是绑定在HandlerThread子线程中，所以handlerMessage里的操作是在子线程中运行的
             @Override
             public void handleMessage(@NonNull Message msg) {
-                try {
-                    Thread.sleep(100);
-
-                    if (!isStop) {
-                        // 内部状态每 100ms 平滑推进（路线插值 / 摇杆步进）
-                        if (mRouteMode && !mRouteDone) {
-                            advanceRoute();
-                        } else if (mStepsRemaining > 0) {
-                            mCurLng += mStepLng;
-                            mCurLat += mStepLat;
-                            mStepsRemaining--;
-                        }
-
-                        // 速度按实际位移计算：静止=0，摇杆移动≈设定速度，传送跳变=0
-                        double disp = distanceMeters(mPrevLat, mPrevLng, mCurLat, mCurLng);
-                        if (mJumpFlag) {
-                            mCurSpeed = 0f;
-                            mJumpFlag = false;
-                        } else {
-                            mCurSpeed = (float) (disp / 0.1);
-                        }
-                        mPrevLng = mCurLng;
-                        mPrevLat = mCurLat;
-
-                        setLocationNetwork();
-                        setLocationGPS();
-                        setLocationFused();
-
-                        // 约 1s 节流：同步静态位置并通知监听方（主界面状态条/模拟点标记）
-                        sTick++;
-                        if (sTick % 10 == 0) {
-                            sCurLng = mCurLng;
-                            sCurLat = mCurLat;
-                            sCurAlt = mCurAlt;
-                            if (sTick % 100 == 0) {
-                                persistLastPosition();    // 约 10s 一次，重启后恢复到被杀前的位置
-                            }
-                            OnMockStatusListener l = sStatusListener;
-                            if (l != null) {
-                                l.onMockPosition(mCurLng, mCurLat, mCurAlt);
-                            }
-                        }
-
-                        sendEmptyMessage(HANDLER_MSG_ID);
-                    }
-                } catch (InterruptedException e) {
-                    XLog.e("SERVICEGO: ERROR - handleMessage");
-                    Thread.currentThread().interrupt();
+                if (isStop) {
+                    return;
                 }
+
+                long now = SystemClock.elapsedRealtime();
+                long elapsedMs = mLastTickMs == 0L ? 100L : Math.max(1L, now - mLastTickMs);
+                mLastTickMs = now;
+
+                // 内部状态按真实时间差推进（路线插值 / 摇杆步进）
+                if (mRouteMode && !mRouteDone) {
+                    advanceRoute(Math.min(elapsedMs, 1000L));
+                } else if (mStepsRemaining > 0) {
+                    mCurLng += mStepLng;
+                    mCurLat += mStepLat;
+                    mStepsRemaining--;
+                }
+
+                // 速度按实际位移与真实时间差计算：静止=0，摇杆移动≈设定速度，传送跳变或卡顿>1s置0防尖峰
+                double disp = distanceMeters(mPrevLat, mPrevLng, mCurLat, mCurLng);
+                if (mJumpFlag || elapsedMs > 1000L) {
+                    mCurSpeed = 0f;
+                    mJumpFlag = false;
+                } else {
+                    mCurSpeed = (float) (disp * 1000.0 / elapsedMs);
+                }
+                mPrevLng = mCurLng;
+                mPrevLat = mCurLat;
+
+                setLocationNetwork();
+                setLocationGPS();
+                setLocationFused();
+
+                // 约 1s 节流：同步静态位置并通知监听方（主界面状态条/模拟点标记）
+                sTick++;
+                if (sTick % 10 == 0) {
+                    sCurLng = mCurLng;
+                    sCurLat = mCurLat;
+                    sCurAlt = mCurAlt;
+                    if (sTick % 100 == 0) {
+                        persistLastPosition();    // 约 10s 一次，重启后恢复到被杀前的位置
+                    }
+                    OnMockStatusListener l = sStatusListener;
+                    if (l != null) {
+                        l.onMockPosition(mCurLng, mCurLat, mCurAlt);
+                    }
+                }
+
+                sendEmptyMessageDelayed(HANDLER_MSG_ID, 100);
             }
         };
 
@@ -369,7 +424,7 @@ public class ServiceGo extends Service {
 
     // 注意下面临时添加 @SuppressLint("wrongconstant") 以处理 addTestProvider 参数值的 lint 错误
     @SuppressLint("wrongconstant")
-    private void addTestProviderGPS() {
+    private boolean addTestProviderGPS() {
         try {
             // 注意，由于 android api 问题，下面的参数会提示错误(以下参数是通过相关API获取的真实GPS参数，不是随便写的)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -382,8 +437,10 @@ public class ServiceGo extends Service {
             if (!mLocManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 mLocManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true);
             }
+            return true;
         } catch (Exception e) {
-            XLog.e("SERVICEGO: ERROR - addTestProviderGPS");
+            XLog.e("SERVICEGO: ERROR - addTestProviderGPS", e);
+            return false;
         }
     }
 
@@ -529,9 +586,9 @@ public class ServiceGo extends Service {
         }
     }
 
-    /** 路线推进：沿当前航段按速度插值前进，走完一段进入下一段；末段按环回/停住处理 */
-    private void advanceRoute() {
-        double step = mRouteSpeed * 0.1;
+    /** 路线推进：沿当前航段按速度与真实时间差插值前进，走完一段进入下一段；末段环回起点 */
+    private void advanceRoute(long elapsedMs) {
+        double step = mRouteSpeed * (elapsedMs / 1000.0);
         int guard = 0;
         while (step > 1e-9 && guard++ < 1000) {
             double[] a = mRoutePts.get(mRouteSeg);
@@ -577,7 +634,7 @@ public class ServiceGo extends Service {
         double dLng = Math.toRadians(lng2 - lng1);
         double h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
                 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-        return 2 * R * Math.asin(Math.sqrt(h));
+        return 2 * R * Math.asin(Math.min(1.0, Math.sqrt(Math.max(0.0, h))));
     }
 
     public class NoteActionReceiver extends BroadcastReceiver {
@@ -585,17 +642,19 @@ public class ServiceGo extends Service {
         public void onReceive(Context context, Intent intent) {
             String action = intent.getAction();
             if (action != null) {
-                if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_SHOW)) {
+                if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_SHOW) && mJoyStick != null) {
                     mJoyStick.show();
                 }
 
-                if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_HIDE)) {
+                if (action.equals(SERVICE_GO_NOTE_ACTION_JOYSTICK_HIDE) && mJoyStick != null) {
                     mJoyStick.hide();
                 }
 
                 if (action.equals(SERVICE_GO_NOTE_ACTION_STOP)) {
                     // 通知栏一键停止：移除悬浮窗后由系统走 onDestroy 完整清理
-                    mJoyStick.hide();
+                    if (mJoyStick != null) {
+                        mJoyStick.hide();
+                    }
                     stopSelf();
                 }
             }
@@ -604,8 +663,11 @@ public class ServiceGo extends Service {
 
     public class ServiceGoBinder extends Binder {
         public void setPosition(double lng, double lat, double alt) {
-            mLocHandler.removeMessages(HANDLER_MSG_ID);
+            if (mLocHandler != null) {
+                mLocHandler.removeMessages(HANDLER_MSG_ID);
+            }
             mRouteMode = false;         // 手动传送优先，退出路线模式
+            mRouteFlatPts = null;
             mCurLng = lng;
             mCurLat = lat;
             mCurAlt = alt;
@@ -615,8 +677,12 @@ public class ServiceGo extends Service {
             sCurLat = lat;
             sCurAlt = alt;
             persistLastPosition();
-            mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
-            mLocHandler.sendEmptyMessage(HANDLER_MSG_ID);
+            if (mJoyStick != null) {
+                mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
+            }
+            if (mLocHandler != null) {
+                mLocHandler.sendEmptyMessage(HANDLER_MSG_ID);
+            }
 
             // 立即通知监听方，传送后界面无需等待下一个 1s 节流周期
             OnMockStatusListener l = sStatusListener;

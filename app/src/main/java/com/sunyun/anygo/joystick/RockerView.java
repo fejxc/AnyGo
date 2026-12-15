@@ -48,6 +48,8 @@ public class RockerView extends View {
     private Bitmap mRockerBitmap = null;
     private boolean isAuto = false;
     private boolean isClick = false;
+    private float mDownX;
+    private float mDownY;
 
     private RockerViewClickListener mListener;
     private final Context mContext;
@@ -185,17 +187,21 @@ public class RockerView extends View {
     public boolean onTouchEvent(MotionEvent event) {
         switch (event.getAction()) {
             case MotionEvent.ACTION_DOWN:
-                /* 如果初始点击位置 不再内圆中,返回 false 将不再继续处理后续事件 */
+                /* 初始点击不在内圆中则返回 false，让父容器处理悬浮窗拖动 */
                 if (event.getX() < innerCenterX - innerCircleRadius || event.getX() > innerCenterX + innerCircleRadius
-                || event.getY() < innerCenterY - innerCircleRadius || event.getY() > innerCenterY + innerCircleRadius)
-                {
-                    return true;
+                        || event.getY() < innerCenterY - innerCircleRadius || event.getY() > innerCircleRadius + innerCenterY) {
+                    return false;
                 }
+                mDownX = event.getX();
+                mDownY = event.getY();
                 isClick = true;
                 break;
             case MotionEvent.ACTION_MOVE:
-                moveToPosition(event.getX(), event.getY());
+                if (isClick && Math.hypot(event.getX() - mDownX, event.getY() - mDownY) <= 6f * density) {
+                    break;
+                }
                 isClick = false;
+                moveToPosition(event.getX(), event.getY());
                 break;
             case MotionEvent.ACTION_UP:
                 if (isClick) {
@@ -207,6 +213,12 @@ public class RockerView extends View {
                     moveToPosition(viewCenterX, viewCenterY);
                 }
                 performClick();
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                isClick = false;
+                if (!isAuto) {
+                    moveToPosition(viewCenterX, viewCenterY);
+                }
                 break;
         }
 

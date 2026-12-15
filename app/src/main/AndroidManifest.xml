@@ -37,7 +37,6 @@
         android:name=".GoApplication"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:launchMode="singleInstance"
         android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
@@ -63,21 +62,26 @@
         </provider>
 
         <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTask"
+            android:exported="false"
+            android:theme="@style/AppTheme.NoActionBar" />
+
+        <!-- 保持 .WelcomeActivity 组件名兼容旧桌面快捷方式，冷启动直达 MainActivity 无跳板动画 -->
+        <activity-alias
             android:name=".WelcomeActivity"
             android:exported="true"
-            android:theme="@style/AppTheme.Welcome"
-            >
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <activity
-            android:name=".MainActivity"
-            android:launchMode="singleInstance"
+            android:name=".OnboardingActivity"
             android:exported="false"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:theme="@style/AppTheme.Welcome" />
 
         <activity
             android:name=".SettingsActivity"

@@ -165,14 +165,17 @@ public class GoUtils {
         return null;
     }
 
-    public static  String timeStamp2Date(String seconds) {
+    public static String timeStamp2Date(String seconds) {
         if (seconds == null || seconds.isEmpty() || seconds.equals("null")) {
             return "";
         }
-
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
-
-        return sdf.format(new Date(Long.parseLong(seconds + "000")));
+        try {
+            long sec = Long.parseLong(seconds.trim());
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+            return sdf.format(new Date(sec * 1000L));
+        } catch (NumberFormatException e) {
+            return "";
+        }
     }
 
     //提醒开启位置模拟的弹框
