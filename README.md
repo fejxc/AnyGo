@@ -25,6 +25,18 @@ AnyGo 支持地图选点、地址搜索、坐标输入、路线模拟与悬浮�
 > 本项目 Fork 自 [ZCShou/GoGoGo](https://github.com/ZCShou/GoGoGo)（GPL-3.0），在其基础上将地图 SDK 由百度整体迁移至高德，并做了大量重构与功能增强。
 > 感谢原作者 [ZCShou](https://github.com/ZCShou) 的优秀工作，本仓库同样以 **GPL-3.0** 协议开源。
 
+## 🖼 界面预览
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/screenshots/home-map.png" width="220" alt="AnyGo 地图主界面"/><br /><strong>地图主界面</strong></td>
+    <td align="center"><img src="docs/images/screenshots/location-detail.png" width="220" alt="AnyGo 位置详情面板"/><br /><strong>位置详情</strong></td>
+    <td align="center"><img src="docs/images/screenshots/search-suggestions.png" width="220" alt="AnyGo 地址搜索建议"/><br /><strong>地址搜索</strong></td>
+    <td align="center"><img src="docs/images/screenshots/favorites.png" width="220" alt="AnyGo 位置收藏页"/><br /><strong>位置收藏</strong></td>
+    <td align="center"><img src="docs/images/screenshots/navigation-drawer.png" width="220" alt="AnyGo 侧边导航菜单"/><br /><strong>侧边菜单</strong></td>
+  </tr>
+</table>
+
 ## ✨ 功能特性
 
 ### 位置模拟

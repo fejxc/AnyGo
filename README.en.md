@@ -25,6 +25,18 @@ Simulated data follows real GPS characteristics: elapsed-time-based smooth movem
 
 See the [Chinese README](README.md) for full documentation, build instructions, roadmap, and the disclaimer.
 
+### Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/screenshots/home-map.png" width="220" alt="AnyGo main map screen"/><br /><strong>Map</strong></td>
+    <td align="center"><img src="docs/images/screenshots/location-detail.png" width="220" alt="AnyGo location details panel"/><br /><strong>Location details</strong></td>
+    <td align="center"><img src="docs/images/screenshots/search-suggestions.png" width="220" alt="AnyGo search suggestions"/><br /><strong>Search</strong></td>
+    <td align="center"><img src="docs/images/screenshots/favorites.png" width="220" alt="AnyGo favorites screen"/><br /><strong>Favorites</strong></td>
+    <td align="center"><img src="docs/images/screenshots/navigation-drawer.png" width="220" alt="AnyGo navigation drawer"/><br /><strong>Menu</strong></td>
+  </tr>
+</table>
+
 ### System Requirements
 
 | Item | Requirement |
