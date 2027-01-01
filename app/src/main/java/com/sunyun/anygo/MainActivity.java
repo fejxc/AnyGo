@@ -169,6 +169,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private float mCurrentDirection = 0.0f;
     private boolean isFirstLoc = true; // 是否首次定位
     private boolean isMockServStart = false;
+    private boolean mUiResumed = false;      // Activity 是否处于前台可见（onResume~onPause），用于恢复真实定位/传感器
     private boolean mBound = false;          // 当前 Activity 是否持有 ServiceGo 的绑定
     private ServiceGo.ServiceGoBinder mServiceBinder;
     private ServiceConnection mConnection;
@@ -280,28 +281,22 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     @Override
     protected void onPause() {
         XLog.i("MainActivity: onPause");
+        mUiResumed = false;
         if (mMapView != null) {
             mMapView.onPause();
         }
-        if (mSensorManager != null) {
-            mSensorManager.unregisterListener(this);
-        }
+        // 界面不可见即停真实定位与方向传感器：模拟常驻时用户大多切到目标 App，避免后台 1Hz 定位/传感器空转
+        unregisterDirectionSensors();
+        stopRealLocation();
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         XLog.i("MainActivity: onResume");
+        mUiResumed = true;
         if (mMapView != null) {
             mMapView.onResume();
-        }
-        if (mSensorManager != null) {
-            if (mSensorAccelerometer != null) {
-                mSensorManager.registerListener(this, mSensorAccelerometer, SensorManager.SENSOR_DELAY_UI);
-            }
-            if (mSensorMagnetic != null) {
-                mSensorManager.registerListener(this, mSensorMagnetic, SensorManager.SENSOR_DELAY_UI);
-            }
         }
 
         // 服务可能已被通知栏"停止模拟"动作终止：同步界面状态（按钮/状态条/模拟标记）
@@ -309,17 +304,52 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             syncMockStoppedUi();
         }
 
+        // 仅在未模拟时启动真实定位与方向传感器；模拟运行期间它们无用且白耗电
+        startRealLocation();
+        registerDirectionSensors();
+
         super.onResume();
     }
 
     @Override
     protected void onStop() {
         XLog.i("MainActivity: onStop");
-        //取消注册传感器监听
+        unregisterDirectionSensors();
+        stopRealLocation();
+        super.onStop();
+    }
+
+    /** 注册方向传感器（仅在界面可见且未处于模拟状态时生效） */
+    private void registerDirectionSensors() {
+        if (mSensorManager == null || ServiceGo.sRunning || isMockServStart) {
+            return;
+        }
+        if (mSensorAccelerometer != null) {
+            mSensorManager.registerListener(this, mSensorAccelerometer, SensorManager.SENSOR_DELAY_NORMAL);
+        }
+        if (mSensorMagnetic != null) {
+            mSensorManager.registerListener(this, mSensorMagnetic, SensorManager.SENSOR_DELAY_NORMAL);
+        }
+    }
+
+    private void unregisterDirectionSensors() {
         if (mSensorManager != null) {
             mSensorManager.unregisterListener(this);
         }
-        super.onStop();
+    }
+
+    /** 启动真实定位：模拟运行期间不启动（避免与模拟注入并行耗电、也避免真实位置回跳） */
+    private void startRealLocation() {
+        if (mLocClient == null || !mUiResumed || ServiceGo.sRunning || isMockServStart) {
+            return;
+        }
+        mLocClient.startLocation();
+    }
+
+    private void stopRealLocation() {
+        if (mLocClient != null) {
+            mLocClient.stopLocation();
+        }
     }
 
     @Override
@@ -701,16 +731,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
         mStatusChip = findViewById(R.id.status_chip);
 
+        // 传感器仅在 onResume 中按可见性/模拟状态注册（见 registerDirectionSensors），此处只取实例
         mSensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);// 获取传感器管理服务
         if (mSensorManager != null) {
             mSensorAccelerometer = mSensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-            if (mSensorAccelerometer != null) {
-                mSensorManager.registerListener(this, mSensorAccelerometer, SensorManager.SENSOR_DELAY_UI);
-            }
             mSensorMagnetic = mSensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
-            if (mSensorMagnetic != null) {
-                mSensorManager.registerListener(this, mSensorMagnetic, SensorManager.SENSOR_DELAY_UI);
-            }
         }
     }
 
@@ -757,8 +782,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                     XLog.i("First AMap LatLng: " + mMarkLatLngMap);
                 }
             });
-            //开始定位
-            mLocClient.startLocation();
+            // 真实定位由 onResume/onStop 按界面可见性与模拟状态启停（见 startRealLocation），不在此处常驻启动
         } catch (Exception e) {
             XLog.e("ERROR: initMapLocation");
         }
@@ -769,8 +793,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         AMapLocationClientOption locationOption = new AMapLocationClientOption();
         //可选，默认高精度，设置定位模式，高精度，低功耗，仅设备
         locationOption.setLocationMode(AMapLocationClientOption.AMapLocationMode.Hight_Accuracy);
-        //可选，默认1000ms，设置连续定位的时间间隔
-        locationOption.setInterval(1000);
+        //可选，默认1000ms，设置连续定位的时间间隔：只需城市与粗略当前位置，10s 一次足够（原 1s 过于频繁）
+        locationOption.setInterval(10000);
         //可选，设置是否需要地址信息，默认不需要（用于获取当前城市）
         locationOption.setNeedAddress(true);
         //可选，默认false，设置是否使用 GPS 优先
@@ -1074,6 +1098,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         if (mButtonStart != null) {
             mButtonStart.setImageResource(R.drawable.ic_position);
         }
+        // 模拟已停止：界面仍可见时恢复真实定位与方向传感器
+        if (mUiResumed) {
+            startRealLocation();
+            registerDirectionSensors();
+        }
     }
 
     private double parsePrefDouble(String key, double fallback) {
@@ -1126,6 +1155,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         double alt = parsePrefDouble("setting_altitude", 55.0);
         serviceGoIntent.putExtra(ALT_MSG_ID, alt);
 
+        // 模拟开始：停掉真实定位与方向传感器，避免与模拟注入并行耗电
+        stopRealLocation();
+        unregisterDirectionSensors();
         startForegroundService(serviceGoIntent);
         XLog.d("startForegroundService: ServiceGo");
 
@@ -1147,6 +1179,16 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             mMockMarker = null;
         }
         mStatusChip.setVisibility(View.GONE);
+
+        // stopService 是异步的：稍后确认服务已退出（sRunning=false）再恢复真实定位与方向传感器
+        if (mButtonStart != null) {
+            mButtonStart.postDelayed(() -> {
+                if (mUiResumed && !ServiceGo.sRunning) {
+                    startRealLocation();
+                    registerDirectionSensors();
+                }
+            }, 500);
+        }
     }
 
     private void doGoLocation(View v) {

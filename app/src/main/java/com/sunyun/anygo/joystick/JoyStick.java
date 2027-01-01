@@ -31,6 +31,7 @@ import com.amap.api.maps.TextureMapView;
 import com.amap.api.maps.model.BitmapDescriptorFactory;
 import com.amap.api.maps.model.CameraPosition;
 import com.amap.api.maps.model.LatLng;
+import com.amap.api.maps.model.Marker;
 import com.amap.api.maps.model.MarkerOptions;
 import com.amap.api.services.help.Inputtips;
 import com.amap.api.services.help.InputtipsQuery;
@@ -132,6 +133,8 @@ public class JoyStick extends View {
     private AMap mAMap;
     private LatLng mCurMapLngLat;
     private LatLng mMarkMapLngLat;
+    private Marker mCurPosMarker;      // 当前位置蓝点（复用，不随每次刷新重建）
+    private Marker mMarkMarker;        // 选点标记（复用）
     private Inputtips mInputtips;
     private ListView mSearchList;
     private LinearLayout mSearchLayout;
@@ -166,7 +169,7 @@ public class JoyStick extends View {
         if (inflater != null) {
             initJoyStickView();
             initCollapsedView();
-            initJoyStickMapView();
+            // 悬浮地图懒加载：TextureMapView 较重，首次打开地图浮窗时才创建（见 ensureMapOverlay）
             initHistoryView();
         }
         sharedPreferences.registerOnSharedPreferenceChangeListener(mPrefListener);
@@ -183,6 +186,7 @@ public class JoyStick extends View {
     public void show() {
         switch (mCurWin) {
             case WINDOW_TYPE_MAP:
+                ensureMapOverlay();
                 removeIfAttached(mJoystickLayout, false);
                 removeIfAttached(mHistoryLayout, false);
                 removeIfAttached(mCollapsedLayout, false);
@@ -195,7 +199,7 @@ public class JoyStick extends View {
                 }
                 break;
             case WINDOW_TYPE_HISTORY:
-                if (mMapLayout.getParent() != null) {
+                if (mMapLayout != null && mMapLayout.getParent() != null) {
                     if (mMapView != null) {
                         mMapView.onPause();
                     }
@@ -210,7 +214,7 @@ public class JoyStick extends View {
                 }
                 break;
             case WINDOW_TYPE_COLLAPSED:
-                if (mMapLayout.getParent() != null) {
+                if (mMapLayout != null && mMapLayout.getParent() != null) {
                     if (mMapView != null) {
                         mMapView.onPause();
                     }
@@ -223,7 +227,7 @@ public class JoyStick extends View {
                 }
                 break;
             case WINDOW_TYPE_JOYSTICK:
-                if (mMapLayout.getParent() != null) {
+                if (mMapLayout != null && mMapLayout.getParent() != null) {
                     if (mMapView != null) {
                         mMapView.onPause();
                     }
@@ -236,6 +240,13 @@ public class JoyStick extends View {
                     mJoystickLayout.post(() -> clampToScreen(mJoystickLayout));
                 }
                 break;
+        }
+    }
+
+    /** 悬浮地图懒加载：首次切到地图浮窗时才 inflate 布局并创建 TextureMapView/AMap */
+    private void ensureMapOverlay() {
+        if (mMapLayout == null && inflater != null) {
+            initJoyStickMapView();
         }
     }
 
@@ -257,7 +268,7 @@ public class JoyStick extends View {
     }
 
     public void hide() {
-        if (mMapLayout.getParent() != null && mMapView != null) {
+        if (mMapLayout != null && mMapLayout.getParent() != null && mMapView != null) {
             mMapView.onPause();
         }
         removeIfAttached(mMapLayout, true);
@@ -345,7 +356,7 @@ public class JoyStick extends View {
         /* 位置按钮点击事件处理 */
         ImageButton btnPosition = mJoystickLayout.findViewById(R.id.joystick_position);
         btnPosition.setOnClickListener(v -> {
-            if (mMapLayout.getParent() == null) {
+            if (mMapLayout == null || mMapLayout.getParent() == null) {
                 mCurWin = WINDOW_TYPE_MAP;
                 show();
             }
@@ -686,16 +697,22 @@ public class JoyStick extends View {
         mAMap.setOnMapLongClickListener(this::markJoystickMap);
     }
 
-    // 将当前模拟位置显示为蓝色点标记并移动视野
+    // 将当前模拟位置显示为蓝色点标记并移动视野（复用蓝点 Marker，避免每次 clear + 重建位图描述符）
     private void resetJoystickMap() {
         if (mAMap == null || mCurMapLngLat == null) {
             return;
         }
 
-        mAMap.clear();
-        MarkerOptions curPos = new MarkerOptions().position(mCurMapLngLat)
-                .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE));
-        mAMap.addMarker(curPos);
+        if (mCurPosMarker == null) {
+            mCurPosMarker = mAMap.addMarker(new MarkerOptions().position(mCurMapLngLat)
+                    .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE)));
+        } else {
+            mCurPosMarker.setPosition(mCurMapLngLat);
+        }
+        mCurPosMarker.setVisible(true);
+        if (mMarkMarker != null) {
+            mMarkMarker.setVisible(false);      // 等价原 clear()：回到当前位置视图时隐藏选点标记
+        }
 
         CameraUpdate update = CameraUpdateFactory.newCameraPosition(new CameraPosition(mCurMapLngLat, 18.0f, 0, 0));
         mAMap.moveCamera(update);
@@ -704,9 +721,15 @@ public class JoyStick extends View {
     private void markJoystickMap(LatLng latLng) {
         mMarkMapLngLat = latLng;
 
-        MarkerOptions ooA = new MarkerOptions().position(latLng).icon(MainActivity.getMapIndicator());
-        mAMap.clear();
-        mAMap.addMarker(ooA);
+        if (mMarkMarker == null) {
+            mMarkMarker = mAMap.addMarker(new MarkerOptions().position(latLng).icon(MainActivity.getMapIndicator()));
+        } else {
+            mMarkMarker.setPosition(latLng);
+        }
+        mMarkMarker.setVisible(true);
+        if (mCurPosMarker != null) {
+            mCurPosMarker.setVisible(false);    // 等价原 clear()：选点期间只显示选点标记
+        }
 
         CameraUpdate update = CameraUpdateFactory.newCameraPosition(new CameraPosition(latLng, 18.0f, 0, 0));
         mAMap.moveCamera(update);

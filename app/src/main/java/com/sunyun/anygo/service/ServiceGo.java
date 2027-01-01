@@ -49,7 +49,6 @@ public class ServiceGo extends Service {
     public static double sCurLat = DEFAULT_LAT;
     public static double sCurAlt = DEFAULT_ALT;
     private static OnMockStatusListener sStatusListener;
-    private static int sTick = 0;
     private static boolean sFusedChecked = false;    // 当前机型是否已探测过 fused Provider
     private static boolean sFusedAvailable = true;   // fused Provider 是否可用
 
@@ -74,14 +73,26 @@ public class ServiceGo extends Service {
     private double mSpeed = 1.2;        /* 默认的速度，单位 m/s */
     /* 模拟数据合理性：摇杆位移平滑步进 + 速度按实际位移计算 + 精度/卫星数随机化 */
     private final java.util.Random mRandom = new java.util.Random();
-    private double mStepLng = 0;        // 每 100ms 步进的经度增量（摇杆 1s 位移的 1/10）
-    private double mStepLat = 0;
-    private int mStepsRemaining = 0;
+    private double mVelLngPerSec = 0;   // 摇杆速度：经度 度/秒
+    private double mVelLatPerSec = 0;   // 摇杆速度：纬度 度/秒
+    private long mMoveRemainMs = 0;     // 本轮摇杆位移的剩余时长（按真实时间差推进，不依赖固定 tick 周期）
     private double mPrevLng = 0;        // 上一次注入的位置（用于计算实际位移）
     private double mPrevLat = 0;
     private boolean mJumpFlag = true;   // 初始化/传送跳变后，首个 tick 速度置 0
     private float mCurSpeed = 0f;       // 当前 tick 注入的速度
     private long mLastTickMs = 0L;      // 上次推进位置的时间戳（elapsedRealtime）
+    /* 注入节拍：静止 1Hz、移动 4Hz；NETWORK 粗定位 5s 或位移 ≥10m 一次；位置落盘 60s 一次 */
+    private static final long TICK_STATIONARY_MS = 1000L;
+    private static final long TICK_MOVING_MS = 250L;
+    private static final long NETWORK_INJECT_INTERVAL_MS = 5000L;
+    private static final double NETWORK_INJECT_MIN_MOVE_M = 10.0;
+    private static final long PERSIST_INTERVAL_MS = 60_000L;
+    private static final int UI_NOTIFY_INTERVAL_MS = 1000;
+    private long mLastNetInjectMs = 0L;
+    private double mLastNetLng = 0;
+    private double mLastNetLat = 0;
+    private long mLastUiNotifyMs = 0L;
+    private long mLastPersistMs = 0L;
     private static final int HANDLER_MSG_ID = 0;
     private static final String SERVICE_GO_HANDLER_NAME = "ServiceGoLocation";
     private LocationManager mLocManager;
@@ -167,7 +178,7 @@ public class ServiceGo extends Service {
             mCurLat = intent.getDoubleExtra(MainActivity.LAT_MSG_ID, DEFAULT_LAT);
             mCurAlt = intent.getDoubleExtra(MainActivity.ALT_MSG_ID, DEFAULT_ALT);
             mJumpFlag = true;
-            mStepsRemaining = 0;
+            mMoveRemainMs = 0;
             mRouteMode = false;
             mRouteFlatPts = null;
 
@@ -216,11 +227,15 @@ public class ServiceGo extends Service {
                 mCurLat = mRoutePts.get(0)[1];
             }
             mJumpFlag = true;
-            mStepsRemaining = 0;
+            mMoveRemainMs = 0;
         }
         sCurLng = mCurLng;
         sCurLat = mCurLat;
         sCurAlt = mCurAlt;
+
+        // 传送/重启后的首个 tick：立即注入一次 NETWORK、立即刷新界面状态
+        mLastNetInjectMs = 0L;
+        mLastUiNotifyMs = 0L;
 
         if (mJoyStick != null) {
             mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
@@ -239,10 +254,15 @@ public class ServiceGo extends Service {
         } else {
             LastPositionStore.clearRoute(prefs);
         }
+        mLastPersistMs = SystemClock.elapsedRealtime();
     }
 
     @Override
     public void onDestroy() {
+        // 退出前把最终位置落盘（正常运行时已降频到 60s 一次，避免丢失最后一段位移）
+        if (sRunning) {
+            persistLastPosition();
+        }
         isStop = true;
         if (mLocHandler != null) {
             mLocHandler.removeMessages(HANDLER_MSG_ID);
@@ -330,11 +350,17 @@ public class ServiceGo extends Service {
                 // Latitude: 1 deg = 110.574 km // 纬度的每度的距离大约为 110.574km
                 // Longitude: 1 deg = 111.320*cos(latitude) km  // 经度的每度的距离从0km到111km不等
                 // 具体见：http://wp.mlab.tw/?p=2200
-                // 1s 位移拆成 10 个 100ms 步进：位置连续变化，速度曲线真实（原先每秒跳变一次）
-                mStepLng = disLng / (111.320 * Math.cos(Math.abs(mCurLat) * Math.PI / 180)) / 10.0;
-                mStepLat = disLat / 110.574 / 10.0;
-                mStepsRemaining = 10;
+                // 1s 位移换算为“度/秒”，由 tick 按真实时间差推进（不再假定固定 100ms 步进，注入可降到 4Hz）
+                mVelLngPerSec = disLng / (111.320 * Math.cos(Math.abs(mCurLat) * Math.PI / 180));
+                mVelLatPerSec = disLat / 110.574;
+                mMoveRemainMs = 1000L;
                 mCurBea = (float) angle;
+                // 立即切到移动节拍，避免静止 1s 的长间隔吞掉起步位移
+                if (mLocHandler != null) {
+                    mLastTickMs = SystemClock.elapsedRealtime();
+                    mLocHandler.removeMessages(HANDLER_MSG_ID);
+                    mLocHandler.sendEmptyMessage(HANDLER_MSG_ID);
+                }
             }
 
             @Override
@@ -362,21 +388,23 @@ public class ServiceGo extends Service {
                 }
 
                 long now = SystemClock.elapsedRealtime();
-                long elapsedMs = mLastTickMs == 0L ? 100L : Math.max(1L, now - mLastTickMs);
+                long elapsedMs = mLastTickMs == 0L ? TICK_STATIONARY_MS : Math.max(1L, now - mLastTickMs);
                 mLastTickMs = now;
 
-                // 内部状态按真实时间差推进（路线插值 / 摇杆步进）
+                // 内部状态按真实时间差推进（路线插值 / 摇杆位移），与注入节拍解耦
+                long advanceMs = Math.min(elapsedMs, 1000L);
                 if (mRouteMode && !mRouteDone) {
-                    advanceRoute(Math.min(elapsedMs, 1000L));
-                } else if (mStepsRemaining > 0) {
-                    mCurLng += mStepLng;
-                    mCurLat += mStepLat;
-                    mStepsRemaining--;
+                    advanceRoute(advanceMs);
+                } else if (mMoveRemainMs > 0) {
+                    long use = Math.min(advanceMs, mMoveRemainMs);
+                    mCurLng += mVelLngPerSec * use / 1000.0;
+                    mCurLat += mVelLatPerSec * use / 1000.0;
+                    mMoveRemainMs -= use;
                 }
 
-                // 速度按实际位移与真实时间差计算：静止=0，摇杆移动≈设定速度，传送跳变或卡顿>1s置0防尖峰
+                // 速度按实际位移与真实时间差计算：静止=0，摇杆移动≈设定速度，传送跳变置0防尖峰
                 double disp = distanceMeters(mPrevLat, mPrevLng, mCurLat, mCurLng);
-                if (mJumpFlag || elapsedMs > 1000L) {
+                if (mJumpFlag) {
                     mCurSpeed = 0f;
                     mJumpFlag = false;
                 } else {
@@ -385,30 +413,46 @@ public class ServiceGo extends Service {
                 mPrevLng = mCurLng;
                 mPrevLat = mCurLat;
 
-                setLocationNetwork();
+                // GPS / FUSED 每个 tick 注入；NETWORK 是粗定位，5s 或位移 ≥10m 才注入一次
                 setLocationGPS();
                 setLocationFused();
+                if (mLastNetInjectMs == 0L
+                        || now - mLastNetInjectMs >= NETWORK_INJECT_INTERVAL_MS
+                        || distanceMeters(mLastNetLat, mLastNetLng, mCurLat, mCurLng) >= NETWORK_INJECT_MIN_MOVE_M) {
+                    setLocationNetwork();
+                    mLastNetInjectMs = now;
+                    mLastNetLng = mCurLng;
+                    mLastNetLat = mCurLat;
+                }
 
-                // 约 1s 节流：同步静态位置并通知监听方（主界面状态条/模拟点标记）
-                sTick++;
-                if (sTick % 10 == 0) {
+                // 界面状态条/模拟点约 1s 同步一次
+                if (mLastUiNotifyMs == 0L || now - mLastUiNotifyMs >= UI_NOTIFY_INTERVAL_MS) {
+                    mLastUiNotifyMs = now;
                     sCurLng = mCurLng;
                     sCurLat = mCurLat;
                     sCurAlt = mCurAlt;
-                    if (sTick % 100 == 0) {
-                        persistLastPosition();    // 约 10s 一次，重启后恢复到被杀前的位置
-                    }
                     OnMockStatusListener l = sStatusListener;
                     if (l != null) {
                         l.onMockPosition(mCurLng, mCurLat, mCurAlt);
                     }
                 }
 
-                sendEmptyMessageDelayed(HANDLER_MSG_ID, 100);
+                // 位置/路线状态每 60s 落盘一次（原先 10s），降低闪存写入
+                if (mLastPersistMs == 0L || now - mLastPersistMs >= PERSIST_INTERVAL_MS) {
+                    persistLastPosition();
+                }
+
+                // 静止 1Hz、移动 4Hz 自适应节拍
+                sendEmptyMessageDelayed(HANDLER_MSG_ID, isMoving() ? TICK_MOVING_MS : TICK_STATIONARY_MS);
             }
         };
 
         mLocHandler.sendEmptyMessage(HANDLER_MSG_ID);
+    }
+
+    /** 当前是否处于移动状态（路线模拟或摇杆位移未完成）：移动 4Hz 注入，静止 1Hz */
+    private boolean isMoving() {
+        return (mRouteMode && !mRouteDone) || mMoveRemainMs > 0;
     }
 
     private void removeTestProviderGPS() {
@@ -672,7 +716,7 @@ public class ServiceGo extends Service {
             mCurLat = lat;
             mCurAlt = alt;
             mJumpFlag = true;           // 传送跳变：下一 tick 速度置 0，不产生瞬移速度尖峰
-            mStepsRemaining = 0;
+            mMoveRemainMs = 0;
             sCurLng = lng;
             sCurLat = lat;
             sCurAlt = alt;
