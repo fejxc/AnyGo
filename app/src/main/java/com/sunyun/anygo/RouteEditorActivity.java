@@ -48,6 +48,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -476,6 +478,23 @@ public class RouteEditorActivity extends BaseActivity {
     }
 
     private void importGpx(Uri uri) {
+        // 外部传入的 URI 不可信：只接受 system picker 返回的 content:// URI，
+        // 并将路径规范化后拒绝仍指向应用私有 /data 目录的地址，防止越权读取私有文件。
+        if (uri == null || uri.getScheme() == null || !"content".equalsIgnoreCase(uri.getScheme())
+                || uri.getAuthority() == null || uri.getAuthority().isEmpty()) {
+            GoUtils.DisplayToast(this, getResources().getString(R.string.route_import_fail));
+            return;
+        }
+        String rawPath = uri.getPath();
+        if (rawPath == null) {
+            GoUtils.DisplayToast(this, getResources().getString(R.string.route_import_fail));
+            return;
+        }
+        Path normalized = FileSystems.getDefault().getPath(rawPath).normalize();
+        if (normalized.startsWith("/data")) {
+            GoUtils.DisplayToast(this, getResources().getString(R.string.route_import_fail));
+            return;
+        }
         try (InputStream in = getContentResolver().openInputStream(uri)) {
             GpxUtils.GpxTrack track = GpxUtils.parse(in);
             if (track.points.isEmpty()) {
