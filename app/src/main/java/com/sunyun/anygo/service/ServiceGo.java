@@ -93,6 +93,17 @@ public class ServiceGo extends Service {
     private double mLastNetLat = 0;
     private long mLastUiNotifyMs = 0L;
     private long mLastPersistMs = 0L;
+    /* tick 链代号：重新调度时递增，旧链消息在 handleMessage 中作废，避免主线程/Handler 线程并发产生双链 */
+    private int mTickGen = 0;
+    /* 最近一次落盘内容：静止未动时跳过重复写入 */
+    private double mSavedLng = Double.NaN;
+    private double mSavedLat = Double.NaN;
+    private double mSavedAlt = Double.NaN;
+    private boolean mSavedRoute = false;
+    /* 注入失败日志只记一次，避免异常场景每 tick 写日志/闪存 */
+    private boolean mGpsErrorLogged = false;
+    private boolean mNetErrorLogged = false;
+    private boolean mFusedErrorLogged = false;
     private static final int HANDLER_MSG_ID = 0;
     private static final String SERVICE_GO_HANDLER_NAME = "ServiceGoLocation";
     private LocationManager mLocManager;
@@ -245,15 +256,25 @@ public class ServiceGo extends Service {
         return START_STICKY;
     }
 
-    /** 把当前模拟位置及路线状态落盘（apply 异步写），供 START_STICKY 重启时恢复 */
+    /** 把当前模拟位置及路线状态落盘（apply 异步写），供 START_STICKY 重启时恢复；内容未变则跳过写入 */
     private void persistLastPosition() {
+        boolean route = mRouteMode && mRouteFlatPts != null;
+        if (!route && !mSavedRoute
+                && mSavedLng == mCurLng && mSavedLat == mCurLat && mSavedAlt == mCurAlt) {
+            mLastPersistMs = SystemClock.elapsedRealtime();   // 静止未动：只续期，不重复写闪存
+            return;
+        }
         SharedPreferences prefs = getSharedPreferences(LastPositionStore.PREFS_NAME, MODE_PRIVATE);
         LastPositionStore.save(prefs, mCurLng, mCurLat, mCurAlt);
-        if (mRouteMode && mRouteFlatPts != null) {
+        if (route) {
             LastPositionStore.saveRoute(prefs, mRouteFlatPts, mRouteSpeed, mRouteSeg, mSegDone);
         } else {
             LastPositionStore.clearRoute(prefs);
         }
+        mSavedLng = mCurLng;
+        mSavedLat = mCurLat;
+        mSavedAlt = mCurAlt;
+        mSavedRoute = route;
         mLastPersistMs = SystemClock.elapsedRealtime();
     }
 
@@ -356,11 +377,8 @@ public class ServiceGo extends Service {
                 mMoveRemainMs = 1000L;
                 mCurBea = (float) angle;
                 // 立即切到移动节拍，避免静止 1s 的长间隔吞掉起步位移
-                if (mLocHandler != null) {
-                    mLastTickMs = SystemClock.elapsedRealtime();
-                    mLocHandler.removeMessages(HANDLER_MSG_ID);
-                    mLocHandler.sendEmptyMessage(HANDLER_MSG_ID);
-                }
+                mLastTickMs = SystemClock.elapsedRealtime();
+                requestTickNow();
             }
 
             @Override
@@ -383,8 +401,9 @@ public class ServiceGo extends Service {
             // 这里的Handler对象可以看作是绑定在HandlerThread子线程中，所以handlerMessage里的操作是在子线程中运行的
             @Override
             public void handleMessage(@NonNull Message msg) {
-                if (isStop) {
-                    return;
+                final int gen = msg.arg1;
+                if (isStop || gen != mTickGen) {
+                    return;         // 已被重新调度的旧链消息，直接丢弃
                 }
 
                 long now = SystemClock.elapsedRealtime();
@@ -443,11 +462,31 @@ public class ServiceGo extends Service {
                 }
 
                 // 静止 1Hz、移动 4Hz 自适应节拍
-                sendEmptyMessageDelayed(HANDLER_MSG_ID, isMoving() ? TICK_MOVING_MS : TICK_STATIONARY_MS);
+                scheduleNextTick(gen);
             }
         };
 
-        mLocHandler.sendEmptyMessage(HANDLER_MSG_ID);
+        requestTickNow();
+    }
+
+    /** 续期下一条 tick：仅当链代号仍是当前代号时才调度，旧链自然终止 */
+    private void scheduleNextTick(int gen) {
+        if (isStop || mLocHandler == null || gen != mTickGen) {
+            return;
+        }
+        Message m = Message.obtain(mLocHandler, HANDLER_MSG_ID, gen, 0);
+        mLocHandler.sendMessageDelayed(m, isMoving() ? TICK_MOVING_MS : TICK_STATIONARY_MS);
+    }
+
+    /** 立即触发一次 tick 并作废旧链（可在任意线程调用；tick 实际仍在 Handler 线程串行执行） */
+    private void requestTickNow() {
+        if (mLocHandler == null) {
+            return;
+        }
+        mTickGen++;
+        mLocHandler.removeMessages(HANDLER_MSG_ID);
+        Message m = Message.obtain(mLocHandler, HANDLER_MSG_ID, mTickGen, 0);
+        mLocHandler.sendMessage(m);
     }
 
     /** 当前是否处于移动状态（路线模拟或摇杆位移未完成）：移动 4Hz 注入，静止 1Hz */
@@ -510,7 +549,10 @@ public class ServiceGo extends Service {
 
             mLocManager.setTestProviderLocation(LocationManager.GPS_PROVIDER, loc);
         } catch (Exception e) {
-            XLog.e("SERVICEGO: ERROR - setLocationGPS");
+            if (!mGpsErrorLogged) {     // 异常场景只记一次，避免每 tick 写日志文件
+                mGpsErrorLogged = true;
+                XLog.e("SERVICEGO: ERROR - setLocationGPS");
+            }
         }
     }
 
@@ -607,7 +649,10 @@ public class ServiceGo extends Service {
 
             mLocManager.setTestProviderLocation(FUSED_PROVIDER_NAME, loc);
         } catch (Exception e) {
-            XLog.e("SERVICEGO: ERROR - setLocationFused");
+            if (!mFusedErrorLogged) {
+                mFusedErrorLogged = true;
+                XLog.e("SERVICEGO: ERROR - setLocationFused");
+            }
         }
     }
 
@@ -626,7 +671,10 @@ public class ServiceGo extends Service {
 
             mLocManager.setTestProviderLocation(LocationManager.NETWORK_PROVIDER, loc);
         } catch (Exception e) {
-            XLog.e("SERVICEGO: ERROR - setLocationNetwork");
+            if (!mNetErrorLogged) {
+                mNetErrorLogged = true;
+                XLog.e("SERVICEGO: ERROR - setLocationNetwork");
+            }
         }
     }
 
@@ -707,9 +755,6 @@ public class ServiceGo extends Service {
 
     public class ServiceGoBinder extends Binder {
         public void setPosition(double lng, double lat, double alt) {
-            if (mLocHandler != null) {
-                mLocHandler.removeMessages(HANDLER_MSG_ID);
-            }
             mRouteMode = false;         // 手动传送优先，退出路线模式
             mRouteFlatPts = null;
             mCurLng = lng;
@@ -724,9 +769,7 @@ public class ServiceGo extends Service {
             if (mJoyStick != null) {
                 mJoyStick.setCurrentPosition(mCurLng, mCurLat, mCurAlt);
             }
-            if (mLocHandler != null) {
-                mLocHandler.sendEmptyMessage(HANDLER_MSG_ID);
-            }
+            requestTickNow();
 
             // 立即通知监听方，传送后界面无需等待下一个 1s 节流周期
             OnMockStatusListener l = sStatusListener;

@@ -288,6 +288,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         // 界面不可见即停真实定位与方向传感器：模拟常驻时用户大多切到目标 App，避免后台 1Hz 定位/传感器空转
         unregisterDirectionSensors();
         stopRealLocation();
+        // 退到后台不再接收 1Hz 模拟状态回调：避免后台主线程每秒 setText / 移动标记 / 投递定位
+        ServiceGo.setStatusListener(null);
         super.onPause();
     }
 
@@ -302,6 +304,12 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         // 服务可能已被通知栏"停止模拟"动作终止：同步界面状态（按钮/状态条/模拟标记）
         if (!ServiceGo.sRunning && isMockServStart) {
             syncMockStoppedUi();
+        }
+
+        // 回到前台恢复模拟状态回调并立即刷新一次（后台期间 sCur 仍由服务按秒更新）
+        if (ServiceGo.sRunning) {
+            ServiceGo.setStatusListener(mMockStatusListener);
+            onMockPositionUpdate(ServiceGo.sCurLng, ServiceGo.sCurLat);
         }
 
         // 仅在未模拟时启动真实定位与方向传感器；模拟运行期间它们无用且白耗电
@@ -321,7 +329,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
     /** 注册方向传感器（仅在界面可见且未处于模拟状态时生效） */
     private void registerDirectionSensors() {
-        if (mSensorManager == null || ServiceGo.sRunning || isMockServStart) {
+        if (mSensorManager == null || !mUiResumed || ServiceGo.sRunning || isMockServStart) {
             return;
         }
         if (mSensorAccelerometer != null) {
